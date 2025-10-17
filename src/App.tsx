@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { invoke } from '@tauri-apps/api/core';
 import { Viewer } from './components/Viewer';
 import { Editor } from './components/Editor';
 import { useTheme } from './hooks/useTheme';
@@ -38,6 +39,29 @@ function App() {
     localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(recentFiles));
   }, [recentFiles]);
 
+  // Update window title when edit mode changes
+  useEffect(() => {
+    const window = getCurrentWindow();
+    const fileName = fileState.filePath
+      ? (fileState.filePath.split('/').pop() || fileState.filePath.split('\\').pop())
+      : (fileState.content ? 'Untitled' : '');
+
+    const modeIndicator = editMode ? '[Edit]' : '[View]';
+    const title = fileName
+      ? `${fileName} ${modeIndicator} - Markdown Viewer`
+      : `Markdown Viewer ${modeIndicator}`;
+
+    window.setTitle(title);
+  }, [editMode, fileState.filePath, fileState.content]);
+
+  // Enable/disable toggle mode menu item based on whether there's content
+  useEffect(() => {
+    const hasContent = fileState.filePath !== null || fileState.content !== '';
+    invoke('set_toggle_mode_enabled', { enabled: hasContent }).catch((error) => {
+      console.error('Failed to set toggle mode enabled state:', error);
+    });
+  }, [fileState.filePath, fileState.content]);
+
   // Add file to recent files list
   const addToRecentFiles = (filePath: string) => {
     setRecentFiles((prev) => {
@@ -58,12 +82,11 @@ function App() {
       filePath: null,
       hasUnsavedChanges: false,
     });
-    getCurrentWindow().setTitle('Markdown Viewer - Untitled');
+    setEditMode(true); // Switch to edit mode for new documents
   };
 
   // Handle OPEN
   const handleOpen = async () => {
-    console.log('handleOpen called');
     if (fileState.hasUnsavedChanges) {
       if (!confirm('You have unsaved changes. Continue?')) {
         return;
@@ -71,7 +94,6 @@ function App() {
     }
 
     try {
-      console.log('Opening file dialog...');
       const selected = await open({
         filters: [
           {
@@ -80,7 +102,6 @@ function App() {
           },
         ],
       });
-      console.log('Selected file:', selected);
 
       if (selected) {
         const content = await readTextFile(selected);
@@ -90,7 +111,6 @@ function App() {
           hasUnsavedChanges: false,
         });
         addToRecentFiles(selected);
-        getCurrentWindow().setTitle(`Markdown Viewer - ${selected.split('/').pop() || selected.split('\\').pop()}`);
       }
     } catch (error) {
       console.error('Error opening file:', error);
@@ -110,7 +130,6 @@ function App() {
       filePath: null,
       hasUnsavedChanges: false,
     });
-    getCurrentWindow().setTitle('Markdown Viewer');
   };
 
   // Handle SAVE
@@ -148,7 +167,6 @@ function App() {
           hasUnsavedChanges: false,
         }));
         addToRecentFiles(selected);
-        getCurrentWindow().setTitle(`Markdown Viewer - ${selected.split('/').pop() || selected.split('\\').pop()}`);
       }
     } catch (error) {
       console.error('Error saving file:', error);
@@ -171,32 +189,12 @@ function App() {
     let unlisteners: (() => void)[] = [];
 
     const setupListeners = async () => {
-      console.log('Setting up menu event listeners...');
-      unlisteners.push(await window.listen('menu-file-new', () => {
-        console.log('menu-file-new event received');
-        handleNew();
-      }));
-      unlisteners.push(await window.listen('menu-file-open', () => {
-        console.log('menu-file-open event received');
-        handleOpen();
-      }));
-      unlisteners.push(await window.listen('menu-file-close', () => {
-        console.log('menu-file-close event received');
-        handleClose();
-      }));
-      unlisteners.push(await window.listen('menu-file-save', () => {
-        console.log('menu-file-save event received');
-        handleSave();
-      }));
-      unlisteners.push(await window.listen('menu-file-save-as', () => {
-        console.log('menu-file-save-as event received');
-        handleSaveAs();
-      }));
-      unlisteners.push(await window.listen('menu-edit-mode-toggle', () => {
-        console.log('menu-edit-mode-toggle event received');
-        setEditMode((prev) => !prev);
-      }));
-      console.log('Menu event listeners set up successfully');
+      unlisteners.push(await window.listen('menu-file-new', () => handleNew()));
+      unlisteners.push(await window.listen('menu-file-open', () => handleOpen()));
+      unlisteners.push(await window.listen('menu-file-close', () => handleClose()));
+      unlisteners.push(await window.listen('menu-file-save', () => handleSave()));
+      unlisteners.push(await window.listen('menu-file-save-as', () => handleSaveAs()));
+      unlisteners.push(await window.listen('menu-toggle-mode', () => setEditMode((prev) => !prev)));
     };
 
     setupListeners();

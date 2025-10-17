@@ -28,8 +28,10 @@
           "description": "Main window capability",
           "windows": ["main"],
           "permissions": [
+            "core:default",
             "core:event:allow-listen",
             "core:window:allow-set-title",
+            "core:menu:default",
             "dialog:allow-open",
             "dialog:allow-save",
             "fs:allow-read-text-file",
