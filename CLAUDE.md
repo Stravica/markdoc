@@ -1,0 +1,202 @@
+# Development Notes for Claude Sessions
+
+## Project Overview
+
+Markdown Viewer is a lightweight, cross-platform desktop application for viewing and editing Markdown files. Built with Tauri v2, React, and TypeScript, it provides a native-looking UI with minimal dependencies.
+
+## Technology Stack
+
+- **Framework**: Tauri v2.4 (Rust + Web)
+- **Frontend**: React 18 + TypeScript
+- **Build Tool**: Vite 7
+- **Markdown Rendering**: markdown-it (CommonMark compliant)
+- **Code Editor**: CodeMirror 6
+- **Styling**: Vanilla CSS (no frameworks)
+- **Plugins**:
+  - `tauri-plugin-dialog` - File dialogs
+  - `tauri-plugin-fs` - File system access
+  - `tauri-plugin-opener` - External links
+
+## Project Structure
+
+```
+markdown-viewer/
+├── src/                      # React frontend
+│   ├── components/
+│   │   ├── Viewer.tsx       # Markdown preview component
+│   │   └── Editor.tsx       # Split-pane editor with live preview
+│   ├── hooks/
+│   │   └── useTheme.ts      # OS theme detection hook
+│   ├── types/
+│   │   └── index.ts         # TypeScript interfaces
+│   ├── App.tsx              # Main app component with file operations
+│   ├── App.css              # Vanilla CSS with system fonts
+│   └── main.tsx             # React entry point
+├── src-tauri/               # Rust backend
+│   ├── src/
+│   │   └── lib.rs          # Native menus and event handling
+│   ├── icons/              # App icons
+│   ├── Cargo.toml          # Rust dependencies
+│   └── tauri.conf.json     # Tauri configuration
+└── dist/                   # Vite build output
+```
+
+## Key Implementation Details
+
+### Native Menus (src-tauri/src/lib.rs)
+
+Menus are built using Tauri's MenuBuilder API and emit events to the React frontend:
+
+- **FILE Menu**: NEW, OPEN, CLOSE, SAVE, SAVE AS, RECENT FILES
+- **EDIT Menu**: Standard actions (undo, redo, cut, copy, paste) + EDIT MODE toggle
+
+Events emitted:
+- `menu-file-new`
+- `menu-file-open`
+- `menu-file-close`
+- `menu-file-save`
+- `menu-file-save-as`
+- `menu-edit-mode-toggle`
+
+### File Operations (src/App.tsx)
+
+File state management uses React useState with:
+```typescript
+interface FileState {
+  content: string;
+  filePath: string | null;
+  hasUnsavedChanges: boolean;
+}
+```
+
+Recent files (max 10) persist to localStorage using key: `markdown-viewer-recent-files`
+
+### Theme Detection (src/hooks/useTheme.ts)
+
+Uses `window.matchMedia('(prefers-color-scheme: dark)')` to detect OS theme preference.
+CSS applies theme via `@media (prefers-color-scheme: dark)` queries.
+
+### Styling Approach (src/App.css)
+
+Vanilla CSS with:
+- System font stack: `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI"`
+- Dark mode support via CSS media queries
+- No CSS framework dependencies (Tailwind was removed due to v4 PostCSS compatibility issues)
+
+## Development Commands
+
+```bash
+# Install dependencies
+npm install
+
+# Development mode (hot reload)
+npm run tauri dev
+
+# Build frontend only
+npm run build
+
+# Build production app
+npm run tauri build
+
+# Lint
+npm run lint
+```
+
+## Build Output Locations
+
+- **macOS App**: `src-tauri/target/release/bundle/macos/Markdown Viewer.app`
+- **macOS DMG**: `src-tauri/target/release/bundle/dmg/Markdown Viewer_0.1.0_aarch64.dmg`
+- **Windows**: `src-tauri/target/release/bundle/msi/` (when built on Windows)
+
+## Known Issues & Gotchas
+
+### Bundle Identifier Warning
+The bundle identifier `com.markdownviewer.app` ends with `.app` which conflicts with macOS bundle extensions. Consider changing to `com.markdownviewer.mdviewer` in `src-tauri/tauri.conf.json`.
+
+### Chunk Size Warning
+The main JS bundle is ~1MB due to CodeMirror and markdown-it. Consider code-splitting if this becomes an issue:
+```javascript
+// vite.config.ts
+build: {
+  rollupOptions: {
+    output: {
+      manualChunks: {
+        'codemirror': ['@codemirror/view', '@codemirror/state', '@codemirror/lang-markdown'],
+        'markdown': ['markdown-it']
+      }
+    }
+  }
+}
+```
+
+### Rust Toolchain Required
+Development requires Rust stable toolchain. Install via:
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+rustup default stable
+```
+
+### Tailwind CSS Was Removed
+Originally attempted to use Tailwind CSS v4, but PostCSS compatibility issues led to switching to vanilla CSS. Do not re-add Tailwind without careful consideration.
+
+## Configuration Files
+
+### tauri.conf.json
+- Product name, version, bundle identifier
+- Window settings (1200x800 default, 600x400 minimum)
+- Build commands and paths
+- Plugin configuration (must be empty object `{}`)
+
+### Cargo.toml
+- Rust dependencies (all version "2.4")
+- Library name must be `markdown_viewer_lib` to avoid Windows conflicts
+
+### postcss.config.js
+Currently configured for potential future needs:
+```javascript
+export default {
+  plugins: {
+    '@tailwindcss/postcss': {},
+    autoprefixer: {},
+  },
+}
+```
+
+## Testing Checklist
+
+Before releases, verify:
+- [ ] All menu items work (FILE and EDIT menus)
+- [ ] File operations (NEW, OPEN, CLOSE, SAVE, SAVE AS)
+- [ ] Recent files tracking and persistence
+- [ ] Edit mode toggle (Cmd+E / Ctrl+E)
+- [ ] Split-pane editor with live preview
+- [ ] Markdown rendering (headers, lists, code blocks, links, tables, blockquotes)
+- [ ] Dark mode switches with OS preference
+- [ ] Keyboard shortcuts work
+- [ ] Unsaved changes warning
+- [ ] Cross-platform compatibility (macOS and Windows)
+
+## Future Enhancements
+
+Potential features to consider:
+- Export to HTML/PDF
+- Custom CSS themes
+- Markdown table editor
+- Syntax highlighting for code blocks
+- Search within document
+- Word count and reading time
+- Vim/Emacs keybindings
+- Multiple document tabs
+- Drag-and-drop file opening
+- Recent files menu (currently just a placeholder)
+
+## Dependencies to Monitor
+
+Key dependencies that should be kept up-to-date:
+- `tauri` and all `tauri-plugin-*` packages
+- `@codemirror/*` packages
+- `markdown-it`
+- `react` and `react-dom`
+- `vite`
+
+Check for updates regularly: `npm outdated`
