@@ -10,6 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "Markdown Viewer",
@@ -20,7 +21,22 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "capabilities": [
+        {
+          "identifier": "main-capability",
+          "description": "Main window capability",
+          "windows": ["main"],
+          "permissions": [
+            "core:event:allow-listen",
+            "core:window:allow-set-title",
+            "dialog:allow-open",
+            "dialog:allow-save",
+            "fs:allow-read-text-file",
+            "fs:allow-write-text-file"
+          ]
+        }
+      ]
     }
   },
   "bundle": {

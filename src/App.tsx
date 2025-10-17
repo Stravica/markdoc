@@ -63,6 +63,7 @@ function App() {
 
   // Handle OPEN
   const handleOpen = async () => {
+    console.log('handleOpen called');
     if (fileState.hasUnsavedChanges) {
       if (!confirm('You have unsaved changes. Continue?')) {
         return;
@@ -70,6 +71,7 @@ function App() {
     }
 
     try {
+      console.log('Opening file dialog...');
       const selected = await open({
         filters: [
           {
@@ -78,6 +80,7 @@ function App() {
           },
         ],
       });
+      console.log('Selected file:', selected);
 
       if (selected) {
         const content = await readTextFile(selected);
@@ -165,21 +168,41 @@ function App() {
   // Listen for menu events
   useEffect(() => {
     const window = getCurrentWindow();
+    let unlisteners: (() => void)[] = [];
 
-    const unlistenNew = window.listen('menu-file-new', () => handleNew());
-    const unlistenOpen = window.listen('menu-file-open', () => handleOpen());
-    const unlistenClose = window.listen('menu-file-close', () => handleClose());
-    const unlistenSave = window.listen('menu-file-save', () => handleSave());
-    const unlistenSaveAs = window.listen('menu-file-save-as', () => handleSaveAs());
-    const unlistenEditMode = window.listen('menu-edit-mode-toggle', () => setEditMode((prev) => !prev));
+    const setupListeners = async () => {
+      console.log('Setting up menu event listeners...');
+      unlisteners.push(await window.listen('menu-file-new', () => {
+        console.log('menu-file-new event received');
+        handleNew();
+      }));
+      unlisteners.push(await window.listen('menu-file-open', () => {
+        console.log('menu-file-open event received');
+        handleOpen();
+      }));
+      unlisteners.push(await window.listen('menu-file-close', () => {
+        console.log('menu-file-close event received');
+        handleClose();
+      }));
+      unlisteners.push(await window.listen('menu-file-save', () => {
+        console.log('menu-file-save event received');
+        handleSave();
+      }));
+      unlisteners.push(await window.listen('menu-file-save-as', () => {
+        console.log('menu-file-save-as event received');
+        handleSaveAs();
+      }));
+      unlisteners.push(await window.listen('menu-edit-mode-toggle', () => {
+        console.log('menu-edit-mode-toggle event received');
+        setEditMode((prev) => !prev);
+      }));
+      console.log('Menu event listeners set up successfully');
+    };
+
+    setupListeners();
 
     return () => {
-      unlistenNew.then((fn) => fn());
-      unlistenOpen.then((fn) => fn());
-      unlistenClose.then((fn) => fn());
-      unlistenSave.then((fn) => fn());
-      unlistenSaveAs.then((fn) => fn());
-      unlistenEditMode.then((fn) => fn());
+      unlisteners.forEach((unlisten) => unlisten());
     };
   }, [fileState]);
 
