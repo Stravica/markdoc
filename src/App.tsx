@@ -76,7 +76,6 @@ function App() {
       }
 
       try {
-        console.log('[Menu] invoke update_menu_state', itemId, enabled);
         await invoke('update_menu_state', { itemId, enabled });
       } catch (error) {
         console.error(`[App] Failed to update menu item "${itemId}":`, error);
@@ -87,7 +86,6 @@ function App() {
 
   const applyMenuState = useCallback(
     async (documentOpen: boolean, hasUnsavedChanges: boolean) => {
-      console.log('[Menu] applyMenuState', { documentOpen, hasUnsavedChanges });
       await Promise.all([
         setMenuEnabled('file_close', documentOpen),
         setMenuEnabled('file_save', documentOpen && hasUnsavedChanges),
@@ -103,7 +101,6 @@ function App() {
     const hasUnsavedChanges = fileState.hasUnsavedChanges;
 
     if (!menuReady) {
-      console.log('[Menu] queue menu state', { documentOpen, hasUnsavedChanges });
       pendingMenuStateRef.current = { documentOpen, hasUnsavedChanges };
       return;
     }
@@ -120,17 +117,12 @@ function App() {
     if (pendingMenuStateRef.current) {
       const { documentOpen, hasUnsavedChanges } = pendingMenuStateRef.current;
       pendingMenuStateRef.current = null;
-      console.log('[Menu] flushing queued menu state');
       void applyMenuState(documentOpen, hasUnsavedChanges);
       return;
     }
 
     void syncMenuState();
   }, [applyMenuState, menuReady, syncMenuState]);
-
-  useEffect(() => {
-    console.log('[Menu] menuReady', menuReady);
-  }, [menuReady]);
 
   useEffect(() => {
     if (!menuReady) {
@@ -154,7 +146,6 @@ function App() {
     const pollMenuReady = async () => {
       try {
         const ready = await invoke<boolean>('is_menu_ready');
-        console.log('[Menu] poll is_menu_ready', ready);
         if (mounted) {
           if (ready) {
             setMenuReady(true);

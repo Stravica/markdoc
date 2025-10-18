@@ -139,6 +139,17 @@ rustup default stable
 ### Tailwind CSS Was Removed
 Originally attempted to use Tailwind CSS v4, but PostCSS compatibility issues led to switching to vanilla CSS. Do not re-add Tailwind without careful consideration.
 
+### Tauri Menu State Caveats (macOS)
+
+When manipulating native menus on macOS with Tauri 2:
+
+- `AppHandle::menu()` returns the top-level `Menu`, but calling `menu.get("item_id")` only searches direct children (top-level items). Submenu entries are not reachable through this API; attempts to enable/disable them will silently fail with "Item … not found".
+- The reliable approach is to clone the `MenuItem`/`Submenu` handles returned at creation time and retain them in shared state (`State<T>`). Use these handles later when calling `set_enabled`, `append`, `remove_at`, etc. (See `src-tauri/src/lib.rs` for the pattern.)
+- All menu mutations must occur on the main thread. Wrap calls in `app.run_on_main_thread` and propagate results back to the caller (otherwise macOS ignores the update).
+- Guard frontend RPCs (`invoke`) until the backend has initialised the menu and populated the stored handles. The current app exposes an `is_menu_ready` command and emits a `menu://ready` event once setup completes—reuse this pattern when adding new commands.
+- Keep recent-file mappings on the Rust side (we use a `HashMap` keyed by the generated menu item ids) so menu event handlers can map back to filesystem paths without recomputing or relying on frontend state.
+- If you introduce new menu items, update the `MenuHandles` struct and the match arms inside `update_menu_state`; missing entries will yield "Unknown menu item" errors.
+
 ## Configuration Files
 
 ### tauri.conf.json
