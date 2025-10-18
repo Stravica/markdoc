@@ -161,12 +161,13 @@ body {
 /* Split pane styles */
 .split-pane {
   display: flex;
-  height: 100vh;
+  height: 100%;
+  width: 100%;
 }
 
 .editor-pane {
   flex: 1;
-  overflow: auto;
+  overflow: hidden;
   border-right: 1px solid #d0d0d0;
 }
 
@@ -345,4 +346,24 @@ body {
   .dirty-indicator {
     color: #ff9f0a;
   }
+}
+
+/* CodeMirror cursor styling - make it more visible */
+.cm-editor .cm-cursor,
+.cm-editor .cm-cursor-primary {
+  border-left-width: 2px !important;
+  border-left-color: #000000 !important;
+  animation: blink 1.2s steps(1) infinite;
+}
+
+@media (prefers-color-scheme: dark) {
+  .cm-editor .cm-cursor,
+  .cm-editor .cm-cursor-primary {
+    border-left-color: #ffffff !important;
+  }
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
 }
