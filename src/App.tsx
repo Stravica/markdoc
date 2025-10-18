@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { Viewer } from './components/Viewer';
 import { Editor } from './components/Editor';
@@ -19,8 +20,22 @@ function App() {
     hasUnsavedChanges: false,
   });
   const [editMode, setEditMode] = useState(false);
+  const [isDocumentOpen, setIsDocumentOpen] = useState(false);
   const [recentFiles, setRecentFiles] = useState<string[]>([]);
+  const [menuReady, setMenuReady] = useState(false);
+  const pendingMenuStateRef = useRef<{ documentOpen: boolean; hasUnsavedChanges: boolean } | null>(
+    null,
+  );
   const theme = useTheme();
+  const handlersRef = useRef({
+    handleNew: () => {},
+    handleOpen: () => {},
+    handleClose: () => {},
+    handleSave: () => {},
+    handleSaveAs: () => {},
+    handleToggleMode: () => {},
+    handleRecent: (_path: string) => {},
+  });
 
   // Load recent files from localStorage on mount
   useEffect(() => {
@@ -54,101 +69,205 @@ function App() {
     window.setTitle(title);
   }, [editMode, fileState.filePath, fileState.content]);
 
-  // Enable/disable toggle mode menu item based on whether there's content
+  const setMenuEnabled = useCallback(
+    async (itemId: string, enabled: boolean) => {
+      if (!menuReady) {
+        return;
+      }
+
+      try {
+        console.log('[Menu] invoke update_menu_state', itemId, enabled);
+        await invoke('update_menu_state', { itemId, enabled });
+      } catch (error) {
+        console.error(`[App] Failed to update menu item "${itemId}":`, error);
+      }
+    },
+    [menuReady],
+  );
+
+  const applyMenuState = useCallback(
+    async (documentOpen: boolean, hasUnsavedChanges: boolean) => {
+      console.log('[Menu] applyMenuState', { documentOpen, hasUnsavedChanges });
+      await Promise.all([
+        setMenuEnabled('file_close', documentOpen),
+        setMenuEnabled('file_save', documentOpen && hasUnsavedChanges),
+        setMenuEnabled('file_save_as', documentOpen),
+        setMenuEnabled('toggle_mode', documentOpen),
+      ]);
+    },
+    [setMenuEnabled],
+  );
+
+  const syncMenuState = useCallback(async () => {
+    const documentOpen = isDocumentOpen;
+    const hasUnsavedChanges = fileState.hasUnsavedChanges;
+
+    if (!menuReady) {
+      console.log('[Menu] queue menu state', { documentOpen, hasUnsavedChanges });
+      pendingMenuStateRef.current = { documentOpen, hasUnsavedChanges };
+      return;
+    }
+
+    await applyMenuState(documentOpen, hasUnsavedChanges);
+    pendingMenuStateRef.current = null;
+  }, [applyMenuState, fileState.hasUnsavedChanges, isDocumentOpen, menuReady]);
+
   useEffect(() => {
-    const hasContent = fileState.filePath !== null || fileState.content !== '';
-    invoke('set_toggle_mode_enabled', { enabled: hasContent }).catch((error) => {
-      console.error('Failed to set toggle mode enabled state:', error);
-    });
-  }, [fileState.filePath, fileState.content]);
+    if (!menuReady) {
+      return;
+    }
+
+    if (pendingMenuStateRef.current) {
+      const { documentOpen, hasUnsavedChanges } = pendingMenuStateRef.current;
+      pendingMenuStateRef.current = null;
+      console.log('[Menu] flushing queued menu state');
+      void applyMenuState(documentOpen, hasUnsavedChanges);
+      return;
+    }
+
+    void syncMenuState();
+  }, [applyMenuState, menuReady, syncMenuState]);
+
+  useEffect(() => {
+    console.log('[Menu] menuReady', menuReady);
+  }, [menuReady]);
+
+  useEffect(() => {
+    if (!menuReady) {
+      return;
+    }
+
+    const updateRecentMenu = async () => {
+      try {
+        await invoke('update_recent_files_menu', { files: recentFiles });
+      } catch (error) {
+        console.error('Error updating recent files menu:', error);
+      }
+    };
+
+    void updateRecentMenu();
+  }, [menuReady, recentFiles]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const pollMenuReady = async () => {
+      try {
+        const ready = await invoke<boolean>('is_menu_ready');
+        console.log('[Menu] poll is_menu_ready', ready);
+        if (mounted) {
+          if (ready) {
+            setMenuReady(true);
+          } else {
+            setTimeout(pollMenuReady, 50);
+          }
+        }
+      } catch (error) {
+        console.error('Error checking menu readiness:', error);
+        if (mounted) {
+          setTimeout(pollMenuReady, 200);
+        }
+      }
+    };
+
+    void pollMenuReady();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Add file to recent files list
-  const addToRecentFiles = (filePath: string) => {
+  const addToRecentFiles = useCallback((filePath: string) => {
     setRecentFiles((prev) => {
       const filtered = prev.filter((f) => f !== filePath);
       return [filePath, ...filtered].slice(0, MAX_RECENT_FILES);
     });
-  };
+  }, []);
+
+  const confirmUnsavedChanges = useCallback(() => {
+    if (fileState.hasUnsavedChanges) {
+      return confirm('You have unsaved changes. Continue?');
+    }
+    return true;
+  }, [fileState.hasUnsavedChanges]);
 
   // Handle NEW
-  const handleNew = () => {
-    if (fileState.hasUnsavedChanges) {
-      if (!confirm('You have unsaved changes. Continue?')) {
-        return;
-      }
+  const handleNew = useCallback(() => {
+    if (!confirmUnsavedChanges()) {
+      return;
     }
     setFileState({
       content: '',
       filePath: null,
       hasUnsavedChanges: false,
     });
-    setEditMode(true); // Switch to edit mode for new documents
-  };
+    setIsDocumentOpen(true);
+    setEditMode(true);
+  }, [confirmUnsavedChanges]);
 
-  // Handle OPEN
-  const handleOpen = async () => {
-    if (fileState.hasUnsavedChanges) {
-      if (!confirm('You have unsaved changes. Continue?')) {
-        return;
-      }
+  const openFile = useCallback(async (existingPath?: string) => {
+    if (!confirmUnsavedChanges()) {
+      return;
     }
 
     try {
-      const selected = await open({
-        filters: [
-          {
-            name: 'Markdown',
-            extensions: ['md', 'markdown', 'txt'],
-          },
-        ],
-      });
+      let target = existingPath;
 
-      if (selected) {
-        const content = await readTextFile(selected);
+      if (!target) {
+        const selected = await open({
+          filters: [
+            {
+              name: 'Markdown',
+              extensions: ['md', 'markdown', 'txt'],
+            },
+          ],
+        });
+
+        if (Array.isArray(selected)) {
+          target = selected[0];
+        } else {
+          target = selected ?? undefined;
+        }
+      }
+
+      if (target) {
+        const content = await readTextFile(target);
         setFileState({
           content,
-          filePath: selected,
+          filePath: target,
           hasUnsavedChanges: false,
         });
-        addToRecentFiles(selected);
+        setIsDocumentOpen(true);
+        setEditMode(false);
+        addToRecentFiles(target);
       }
     } catch (error) {
       console.error('Error opening file:', error);
       alert('Failed to open file');
     }
-  };
+  }, [addToRecentFiles, confirmUnsavedChanges]);
+
+  const handleOpen = useCallback(() => {
+    void openFile();
+  }, [openFile]);
 
   // Handle CLOSE
-  const handleClose = () => {
-    if (fileState.hasUnsavedChanges) {
-      if (!confirm('You have unsaved changes. Continue?')) {
-        return;
-      }
+  const handleClose = useCallback(() => {
+    if (!confirmUnsavedChanges()) {
+      return;
     }
     setFileState({
       content: '',
       filePath: null,
       hasUnsavedChanges: false,
     });
-  };
-
-  // Handle SAVE
-  const handleSave = async () => {
-    if (!fileState.filePath) {
-      return handleSaveAs();
-    }
-
-    try {
-      await writeTextFile(fileState.filePath, fileState.content);
-      setFileState((prev) => ({ ...prev, hasUnsavedChanges: false }));
-    } catch (error) {
-      console.error('Error saving file:', error);
-      alert('Failed to save file');
-    }
-  };
+    setIsDocumentOpen(false);
+    setEditMode(false);
+  }, [confirmUnsavedChanges]);
 
   // Handle SAVE AS
-  const handleSaveAs = async () => {
+  const handleSaveAs = useCallback(async () => {
     try {
       const selected = await save({
         filters: [
@@ -172,7 +291,23 @@ function App() {
       console.error('Error saving file:', error);
       alert('Failed to save file');
     }
-  };
+  }, [fileState.content]);
+
+  // Handle SAVE
+  const handleSave = useCallback(async () => {
+    if (!fileState.filePath) {
+      await handleSaveAs();
+      return;
+    }
+
+    try {
+      await writeTextFile(fileState.filePath, fileState.content);
+      setFileState((prev) => ({ ...prev, hasUnsavedChanges: false }));
+    } catch (error) {
+      console.error('Error saving file:', error);
+      alert('Failed to save file');
+    }
+  }, [fileState.content, fileState.filePath, handleSaveAs]);
 
   // Handle content change
   const handleContentChange = (newContent: string) => {
@@ -183,26 +318,79 @@ function App() {
     }));
   };
 
-  // Listen for menu events
+  // Handle toggle mode
+  const handleToggleMode = useCallback(() => {
+    setEditMode((prev) => !prev);
+  }, []);
+
+  // Listen for menu events - simple approach without dependencies
   useEffect(() => {
-    const window = getCurrentWindow();
-    let unlisteners: (() => void)[] = [];
+    handlersRef.current = {
+      handleNew,
+      handleOpen,
+      handleClose,
+      handleSave,
+      handleSaveAs,
+      handleToggleMode,
+      handleRecent: (path: string) => {
+        void openFile(path);
+      },
+    };
+  }, [handleClose, handleNew, handleOpen, handleSave, handleSaveAs, handleToggleMode, openFile]);
+
+  useEffect(() => {
+    const pending: { disposed: boolean; listeners: UnlistenFn[] } = {
+      disposed: false,
+      listeners: [],
+    };
 
     const setupListeners = async () => {
-      unlisteners.push(await window.listen('menu-file-new', () => handleNew()));
-      unlisteners.push(await window.listen('menu-file-open', () => handleOpen()));
-      unlisteners.push(await window.listen('menu-file-close', () => handleClose()));
-      unlisteners.push(await window.listen('menu-file-save', () => handleSave()));
-      unlisteners.push(await window.listen('menu-file-save-as', () => handleSaveAs()));
-      unlisteners.push(await window.listen('menu-toggle-mode', () => setEditMode((prev) => !prev)));
+      const listeners: Promise<UnlistenFn>[] = [
+        listen('menu://file_new', () => {
+          handlersRef.current.handleNew();
+        }),
+        listen('menu://file_open', () => {
+          handlersRef.current.handleOpen();
+        }),
+        listen('menu://file_close', () => {
+          handlersRef.current.handleClose();
+        }),
+        listen('menu://file_save', () => {
+          handlersRef.current.handleSave();
+        }),
+        listen('menu://file_save_as', () => {
+          handlersRef.current.handleSaveAs();
+        }),
+        listen('menu://toggle_mode', () => {
+          handlersRef.current.handleToggleMode();
+        }),
+        listen<string>('menu://recent_file_selected', ({ payload }) => {
+          if (typeof payload === 'string' && payload.length > 0) {
+            handlersRef.current.handleRecent(payload);
+          }
+        }),
+        listen('menu://ready', () => {
+          setMenuReady(true);
+        }),
+      ];
+
+      const resolved = await Promise.all(listeners);
+      if (pending.disposed) {
+        resolved.forEach((unlisten) => unlisten());
+        return;
+      }
+
+      pending.listeners = resolved;
     };
 
-    setupListeners();
+    void setupListeners();
 
     return () => {
-      unlisteners.forEach((unlisten) => unlisten());
+      pending.disposed = true;
+      pending.listeners.forEach((unlisten) => unlisten());
+      pending.listeners = [];
     };
-  }, [fileState]);
+  }, []);
 
   return (
     <div className="h-screen w-screen overflow-hidden">
