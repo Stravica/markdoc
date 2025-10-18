@@ -11,6 +11,7 @@ struct MenuHandles {
     file_save_as: MenuItem<Wry>,
     toggle_mode: MenuItem<Wry>,
     recent_files: Submenu<Wry>,
+    file_menu: Submenu<Wry>,
     edit_menu: Submenu<Wry>,
 }
 
@@ -170,10 +171,7 @@ fn set_edit_menu_visible(
             .as_ref()
             .ok_or_else(|| "Menu handles not initialised".to_string())?;
 
-        // Get current menu and submenus
-        let menu = app.menu().ok_or_else(|| "No menu found".to_string())?;
-        let file_submenu = menu.get("File").ok_or_else(|| "File menu not found".to_string())?;
-        (file_submenu, handles.edit_menu.clone())
+        (handles.file_menu.clone(), handles.edit_menu.clone())
     };
 
     let app_clone = app.clone();
@@ -294,6 +292,7 @@ pub fn run() {
                     file_save_as: file_save_as.clone(),
                     toggle_mode: toggle_mode.clone(),
                     recent_files: recent_files_submenu.clone(),
+                    file_menu: file_submenu.clone(),
                     edit_menu: edit_submenu.clone(),
                 });
                 guard.recent_mapping.clear();
