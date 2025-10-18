@@ -7,6 +7,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { Viewer } from './components/Viewer';
 import { Editor } from './components/Editor';
 import { Toolbar } from './components/Toolbar';
+import { Footer } from './components/Footer';
 import { useTheme } from './hooks/useTheme';
 import { FileState, WindowPreferences, WindowSize } from './types';
 import './App.css';
@@ -24,6 +25,7 @@ function App() {
     content: '',
     filePath: null,
     hasUnsavedChanges: false,
+    lastSavedAt: null,
   });
   const [editMode, setEditMode] = useState(false);
   const [isDocumentOpen, setIsDocumentOpen] = useState(false);
@@ -316,6 +318,7 @@ function App() {
       content: '',
       filePath: null,
       hasUnsavedChanges: false,
+      lastSavedAt: null,
     });
     setIsDocumentOpen(true);
     setEditMode(true);
@@ -352,6 +355,7 @@ function App() {
           content,
           filePath: target,
           hasUnsavedChanges: false,
+          lastSavedAt: null, // File opened, not saved yet in this session
         });
         setIsDocumentOpen(true);
         setEditMode(false);
@@ -376,6 +380,7 @@ function App() {
       content: '',
       filePath: null,
       hasUnsavedChanges: false,
+      lastSavedAt: null,
     });
     setIsDocumentOpen(false);
     setEditMode(false);
@@ -399,6 +404,7 @@ function App() {
           ...prev,
           filePath: selected,
           hasUnsavedChanges: false,
+          lastSavedAt: new Date(),
         }));
         addToRecentFiles(selected);
       }
@@ -417,7 +423,7 @@ function App() {
 
     try {
       await writeTextFile(fileState.filePath, fileState.content);
-      setFileState((prev) => ({ ...prev, hasUnsavedChanges: false }));
+      setFileState((prev) => ({ ...prev, hasUnsavedChanges: false, lastSavedAt: new Date() }));
     } catch (error) {
       console.error('Error saving file:', error);
       alert('Failed to save file');
@@ -536,6 +542,7 @@ function App() {
           <Viewer content={fileState.content} />
         )}
       </div>
+      <Footer content={fileState.content} lastSavedAt={fileState.lastSavedAt} isDocumentOpen={isDocumentOpen} />
     </div>
   );
 }

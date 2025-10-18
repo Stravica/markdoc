@@ -2,6 +2,7 @@ export interface FileState {
   content: string;
   filePath: string | null;
   hasUnsavedChanges: boolean;
+  lastSavedAt: Date | null;
 }
 
 export interface WindowSize {
