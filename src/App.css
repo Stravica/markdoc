@@ -166,19 +166,39 @@ body {
 }
 
 .editor-pane {
-  flex: 1;
-  overflow: hidden;
-  border-right: 1px solid #d0d0d0;
+  overflow: auto;
+  position: relative;
 }
 
 @media (prefers-color-scheme: dark) {
   .editor-pane {
-    border-color: #404040;
+    background-color: #1a1a1a;
+  }
+}
+
+.split-divider {
+  width: 4px;
+  background-color: #d0d0d0;
+  cursor: col-resize;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.split-divider:hover {
+  background-color: #0066cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  .split-divider {
+    background-color: #404040;
+  }
+
+  .split-divider:hover {
+    background-color: #4d9fff;
   }
 }
 
 .preview-pane {
-  flex: 1;
   overflow: auto;
   padding: 2rem;
 }

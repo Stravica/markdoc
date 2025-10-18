@@ -1,4 +1,4 @@
-import { useEffect, useRef, useMemo } from 'react';
+import { useEffect, useRef, useMemo, useState, useCallback } from 'react';
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, highlightActiveLine, placeholder, rectangularSelection, crosshairCursor, dropCursor } from '@codemirror/view';
 import { EditorState, Compartment } from '@codemirror/state';
 import { markdown } from '@codemirror/lang-markdown';
@@ -19,6 +19,9 @@ export function Editor({ content, onChange, theme }: EditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const updatingContentRef = useRef(false);
+  const splitPaneRef = useRef<HTMLDivElement>(null);
+  const [splitPosition, setSplitPosition] = useState(50); // Percentage
+  const [isDragging, setIsDragging] = useState(false);
 
   // Create a compartment for theme to enable dynamic reconfiguration
   const themeCompartment = useMemo(() => new Compartment(), []);
@@ -133,12 +136,55 @@ export function Editor({ content, onChange, theme }: EditorProps) {
     }
   }, [theme, themeCompartment]);
 
+  // Resizable splitter handlers
+  const handleMouseDown = useCallback(() => {
+    setIsDragging(true);
+  }, []);
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    if (!isDragging || !splitPaneRef.current) return;
+
+    const container = splitPaneRef.current;
+    const containerRect = container.getBoundingClientRect();
+    const newPosition = ((e.clientX - containerRect.left) / containerRect.width) * 100;
+
+    // Constrain between 20% and 80%
+    const clampedPosition = Math.min(Math.max(newPosition, 20), 80);
+    setSplitPosition(clampedPosition);
+  }, [isDragging]);
+
+  const handleMouseUp = useCallback(() => {
+    setIsDragging(false);
+  }, []);
+
+  // Attach global mouse event listeners for dragging
+  useEffect(() => {
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      return () => {
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+      };
+    }
+  }, [isDragging, handleMouseMove, handleMouseUp]);
+
   return (
-    <div className="split-pane">
-      <div className="editor-pane bg-white dark:bg-gray-900">
+    <div ref={splitPaneRef} className="split-pane">
+      <div className="editor-pane" style={{ width: `${splitPosition}%` }}>
         <div ref={editorRef} className="h-full" />
       </div>
-      <div className="preview-pane">
+      <div
+        className="split-divider"
+        onMouseDown={handleMouseDown}
+        style={{ cursor: isDragging ? 'col-resize' : 'col-resize' }}
+      />
+      <div className="preview-pane" style={{ width: `${100 - splitPosition}%` }}>
         <Viewer content={content} />
       </div>
     </div>
