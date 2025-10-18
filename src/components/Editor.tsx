@@ -18,6 +18,7 @@ interface EditorProps {
 export function Editor({ content, onChange, theme }: EditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const isInternalChangeRef = useRef(false);
 
   useEffect(() => {
     if (!editorRef.current || viewRef.current) return;
@@ -42,6 +43,7 @@ export function Editor({ content, onChange, theme }: EditorProps) {
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
+          isInternalChangeRef.current = true;
           onChange(update.state.doc.toString());
         }
       }),
@@ -68,6 +70,12 @@ export function Editor({ content, onChange, theme }: EditorProps) {
 
   // Update content when it changes externally
   useEffect(() => {
+    // Skip update if the change came from the editor itself
+    if (isInternalChangeRef.current) {
+      isInternalChangeRef.current = false;
+      return;
+    }
+
     if (viewRef.current && content !== viewRef.current.state.doc.toString()) {
       viewRef.current.dispatch({
         changes: {
@@ -102,6 +110,7 @@ export function Editor({ content, onChange, theme }: EditorProps) {
         EditorView.lineWrapping,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
+            isInternalChangeRef.current = true;
             onChange(update.state.doc.toString());
           }
         }),
@@ -114,7 +123,7 @@ export function Editor({ content, onChange, theme }: EditorProps) {
       });
       viewRef.current.setState(newState);
     }
-  }, [theme, onChange]);
+  }, [theme]);
 
   return (
     <div className="split-pane">
