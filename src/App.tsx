@@ -404,11 +404,16 @@ function App() {
     <div className="h-screen w-screen overflow-hidden" style={{ display: 'flex', flexDirection: 'column' }}>
       <Toolbar
         editMode={editMode}
+        hasUnsavedChanges={fileState.hasUnsavedChanges}
         onToggleMode={handleToggleMode}
         onNew={handleNew}
         onOpen={handleOpen}
+        onSave={handleSave}
+        onSaveAs={handleSaveAs}
         onClose={handleClose}
         closeDisabled={!isDocumentOpen}
+        saveDisabled={!isDocumentOpen || !fileState.hasUnsavedChanges}
+        saveAsDisabled={!isDocumentOpen}
         modeToggleDisabled={!isDocumentOpen}
       />
       <div style={{ flex: 1, overflow: 'hidden' }}>

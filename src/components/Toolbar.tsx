@@ -1,20 +1,30 @@
 interface ToolbarProps {
   editMode: boolean;
+  hasUnsavedChanges: boolean;
   onToggleMode: () => void;
   onNew: () => void;
   onOpen: () => void;
+  onSave: () => void;
+  onSaveAs: () => void;
   onClose: () => void;
   closeDisabled: boolean;
+  saveDisabled: boolean;
+  saveAsDisabled: boolean;
   modeToggleDisabled: boolean;
 }
 
 export function Toolbar({
   editMode,
+  hasUnsavedChanges,
   onToggleMode,
   onNew,
   onOpen,
+  onSave,
+  onSaveAs,
   onClose,
   closeDisabled,
+  saveDisabled,
+  saveAsDisabled,
   modeToggleDisabled,
 }: ToolbarProps) {
   return (
@@ -57,8 +67,45 @@ export function Toolbar({
             </svg>
           </button>
         </div>
+        <div className="toolbar-group">
+          <button
+            className="toolbar-button"
+            onClick={onSave}
+            disabled={saveDisabled}
+            title="Save (Cmd+S)"
+            aria-label="Save file"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+              <polyline points="17 21 17 13 7 13 7 21" />
+              <polyline points="7 3 7 8 15 8" />
+            </svg>
+          </button>
+          <button
+            className="toolbar-button"
+            onClick={onSaveAs}
+            disabled={saveAsDisabled}
+            title="Save As (Cmd+Shift+S)"
+            aria-label="Save file as"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+              <polyline points="17 21 17 13 7 13 7 21" />
+              <polyline points="7 3 7 8 15 8" />
+              <line x1="12" y1="11" x2="12" y2="17" />
+              <polyline points="9 14 12 11 15 14" />
+            </svg>
+          </button>
+        </div>
       </div>
       <div className="toolbar-center">
+        {editMode && hasUnsavedChanges && (
+          <div className="dirty-indicator" title="Unsaved changes">
+            <svg width="6" height="6" viewBox="0 0 6 6">
+              <circle cx="3" cy="3" r="3" fill="currentColor" />
+            </svg>
+          </div>
+        )}
       </div>
       <div className="toolbar-right">
         <div className="toolbar-group">
