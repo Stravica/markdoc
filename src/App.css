@@ -268,6 +268,9 @@ body {
   background-color: #f5f5f5;
   border-bottom: 1px solid #e0e0e0;
   user-select: none;
+  overflow: visible;
+  position: relative;
+  z-index: 10;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -340,6 +343,15 @@ body {
   cursor: not-allowed;
 }
 
+.toolbar-button-active {
+  background-color: rgba(0, 102, 204, 0.15);
+  color: #0066cc;
+}
+
+.toolbar-button-active:hover:not(:disabled) {
+  background-color: rgba(0, 102, 204, 0.25);
+}
+
 @media (prefers-color-scheme: dark) {
   .toolbar-button {
     color: #e5e5e5;
@@ -351,6 +363,15 @@ body {
 
   .toolbar-button:active:not(:disabled) {
     background-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .toolbar-button-active {
+    background-color: rgba(77, 159, 255, 0.2);
+    color: #4d9fff;
+  }
+
+  .toolbar-button-active:hover:not(:disabled) {
+    background-color: rgba(77, 159, 255, 0.3);
   }
 }
 
@@ -386,4 +407,93 @@ body {
 @keyframes blink {
   0%, 50% { opacity: 1; }
   50.01%, 100% { opacity: 0; }
+}
+
+/* Tooltip styling */
+.tooltip-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: rgba(0, 0, 0, 0.92);
+  color: #ffffff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 9999;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.tooltip-hidden {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.tooltip-visible {
+  visibility: visible;
+  animation: tooltipFadeIn 0.15s ease-out;
+}
+
+.tooltip::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-bottom-color: rgba(0, 0, 0, 0.92);
+}
+
+/* Left-aligned tooltip (when it would overflow on the left) */
+.tooltip-left {
+  left: 0;
+  transform: translateX(0);
+}
+
+.tooltip-left::after {
+  left: 12px;
+  transform: translateX(0);
+}
+
+/* Right-aligned tooltip (when it would overflow on the right) */
+.tooltip-right {
+  left: auto;
+  right: 0;
+  transform: translateX(0);
+}
+
+.tooltip-right::after {
+  left: auto;
+  right: 12px;
+  transform: translateX(0);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tooltip {
+    background-color: rgba(50, 50, 50, 0.95);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  }
+
+  .tooltip::after {
+    border-bottom-color: rgba(50, 50, 50, 0.95);
+  }
+}
+
+@keyframes tooltipFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }

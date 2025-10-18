@@ -1,18 +1,23 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { Viewer } from './components/Viewer';
 import { Editor } from './components/Editor';
 import { Toolbar } from './components/Toolbar';
 import { useTheme } from './hooks/useTheme';
-import { FileState } from './types';
+import { FileState, WindowPreferences, WindowSize } from './types';
 import './App.css';
 
 const RECENT_FILES_KEY = 'markdown-viewer-recent-files';
 const MAX_RECENT_FILES = 10;
+const WINDOW_PREFS_KEY = 'markdown-viewer-window-prefs';
+
+// Default window sizes
+const DEFAULT_VIEWER_SIZE: WindowSize = { width: 850, height: 1100 };
+const DEFAULT_EDITOR_SIZE: WindowSize = { width: 1400, height: 900 };
 
 function App() {
   const [fileState, setFileState] = useState<FileState>({
@@ -24,9 +29,15 @@ function App() {
   const [isDocumentOpen, setIsDocumentOpen] = useState(false);
   const [recentFiles, setRecentFiles] = useState<string[]>([]);
   const [menuReady, setMenuReady] = useState(false);
+  const [windowPrefs, setWindowPrefs] = useState<WindowPreferences>({
+    autosize: true,
+    viewerSize: null,
+    editorSize: null,
+  });
   const pendingMenuStateRef = useRef<{ documentOpen: boolean; hasUnsavedChanges: boolean } | null>(
     null,
   );
+  const resizeTimeoutRef = useRef<number | null>(null);
   const theme = useTheme();
   const handlersRef = useRef({
     handleNew: () => {},
@@ -54,6 +65,23 @@ function App() {
   useEffect(() => {
     localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(recentFiles));
   }, [recentFiles]);
+
+  // Load window preferences from localStorage on mount
+  useEffect(() => {
+    const stored = localStorage.getItem(WINDOW_PREFS_KEY);
+    if (stored) {
+      try {
+        setWindowPrefs(JSON.parse(stored));
+      } catch (e) {
+        console.error('Failed to parse window preferences:', e);
+      }
+    }
+  }, []);
+
+  // Save window preferences to localStorage when they change
+  useEffect(() => {
+    localStorage.setItem(WINDOW_PREFS_KEY, JSON.stringify(windowPrefs));
+  }, [windowPrefs]);
 
   // Update window title when file changes
   useEffect(() => {
@@ -192,6 +220,85 @@ function App() {
       return [filePath, ...filtered].slice(0, MAX_RECENT_FILES);
     });
   }, []);
+
+  // Apply window size
+  const applyWindowSize = useCallback(async (size: WindowSize) => {
+    try {
+      const window = getCurrentWindow();
+      const logicalSize = new LogicalSize(size.width, size.height);
+      await window.setSize(logicalSize);
+      console.log(`Window resized to ${size.width}x${size.height}`);
+    } catch (error) {
+      console.error('Error setting window size:', error);
+    }
+  }, []);
+
+  // Toggle autosize
+  const handleToggleAutosize = useCallback(() => {
+    setWindowPrefs((prev) => ({
+      ...prev,
+      autosize: !prev.autosize,
+    }));
+  }, []);
+
+  // Apply window size when switching modes (if autosize is enabled)
+  useEffect(() => {
+    if (windowPrefs.autosize) {
+      const targetSize = editMode ? DEFAULT_EDITOR_SIZE : DEFAULT_VIEWER_SIZE;
+      void applyWindowSize(targetSize);
+    } else {
+      // When autosize is off, apply saved size for this mode
+      const savedSize = editMode ? windowPrefs.editorSize : windowPrefs.viewerSize;
+      if (savedSize) {
+        void applyWindowSize(savedSize);
+      } else {
+        // First time in this mode without autosize, use defaults
+        const defaultSize = editMode ? DEFAULT_EDITOR_SIZE : DEFAULT_VIEWER_SIZE;
+        void applyWindowSize(defaultSize);
+      }
+    }
+  }, [editMode, windowPrefs.autosize, windowPrefs.editorSize, windowPrefs.viewerSize, applyWindowSize]);
+
+  // Track window resize events when autosize is off
+  useEffect(() => {
+    if (windowPrefs.autosize) {
+      return; // Don't track resizes when autosize is on
+    }
+
+    const handleResize = async () => {
+      // Debounce the resize event
+      if (resizeTimeoutRef.current !== null) {
+        clearTimeout(resizeTimeoutRef.current);
+      }
+
+      resizeTimeoutRef.current = window.setTimeout(async () => {
+        try {
+          const window = getCurrentWindow();
+          const size = await window.innerSize();
+
+          // Save the current size for the current mode
+          setWindowPrefs((prev) => ({
+            ...prev,
+            ...(editMode
+              ? { editorSize: { width: size.width, height: size.height } }
+              : { viewerSize: { width: size.width, height: size.height } }),
+          }));
+        } catch (error) {
+          console.error('Error tracking window size:', error);
+        }
+      }, 500); // 500ms debounce
+    };
+
+    const window = getCurrentWindow();
+    const unlisten = window.onResized(handleResize);
+
+    return () => {
+      if (resizeTimeoutRef.current !== null) {
+        clearTimeout(resizeTimeoutRef.current);
+      }
+      void unlisten.then((fn) => fn());
+    };
+  }, [windowPrefs.autosize, editMode]);
 
   const confirmUnsavedChanges = useCallback(() => {
     if (fileState.hasUnsavedChanges) {
@@ -405,7 +512,9 @@ function App() {
       <Toolbar
         editMode={editMode}
         hasUnsavedChanges={fileState.hasUnsavedChanges}
+        autosize={windowPrefs.autosize}
         onToggleMode={handleToggleMode}
+        onToggleAutosize={handleToggleAutosize}
         onNew={handleNew}
         onOpen={handleOpen}
         onSave={handleSave}

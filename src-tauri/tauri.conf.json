@@ -31,6 +31,8 @@
             "core:default",
             "core:event:allow-listen",
             "core:window:allow-set-title",
+            "core:window:allow-set-size",
+            "core:window:allow-inner-size",
             "core:menu:default",
             "dialog:allow-open",
             "dialog:allow-save",
