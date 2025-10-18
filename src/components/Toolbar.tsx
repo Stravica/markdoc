@@ -67,6 +67,7 @@ export function Toolbar({
             </svg>
           </button>
         </div>
+        <div className="toolbar-separator" />
         <div className="toolbar-group">
           <button
             className="toolbar-button"

@@ -278,6 +278,19 @@ body {
   gap: 2px;
 }
 
+.toolbar-separator {
+  width: 1px;
+  height: 20px;
+  background-color: #d0d0d0;
+  margin: 0 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .toolbar-separator {
+    background-color: #404040;
+  }
+}
+
 .toolbar-button {
   display: flex;
   align-items: center;
