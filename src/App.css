@@ -272,6 +272,12 @@ body {
   justify-content: flex-end;
 }
 
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .toolbar-button {
   display: flex;
   align-items: center;
@@ -311,17 +317,5 @@ body {
 
   .toolbar-button:active:not(:disabled) {
     background-color: rgba(255, 255, 255, 0.15);
-  }
-}
-
-.toolbar-mode-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: #666;
-}
-
-@media (prefers-color-scheme: dark) {
-  .toolbar-mode-label {
-    color: #999;
   }
 }

@@ -405,7 +405,11 @@ function App() {
       <Toolbar
         editMode={editMode}
         onToggleMode={handleToggleMode}
-        disabled={!isDocumentOpen}
+        onNew={handleNew}
+        onOpen={handleOpen}
+        onClose={handleClose}
+        closeDisabled={!isDocumentOpen}
+        modeToggleDisabled={!isDocumentOpen}
       />
       <div style={{ flex: 1, overflow: 'hidden' }}>
         {editMode ? (
