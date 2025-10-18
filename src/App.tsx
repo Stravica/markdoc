@@ -6,6 +6,7 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { Viewer } from './components/Viewer';
 import { Editor } from './components/Editor';
+import { Toolbar } from './components/Toolbar';
 import { useTheme } from './hooks/useTheme';
 import { FileState } from './types';
 import './App.css';
@@ -54,20 +55,19 @@ function App() {
     localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(recentFiles));
   }, [recentFiles]);
 
-  // Update window title when edit mode changes
+  // Update window title when file changes
   useEffect(() => {
     const window = getCurrentWindow();
     const fileName = fileState.filePath
       ? (fileState.filePath.split('/').pop() || fileState.filePath.split('\\').pop())
-      : (fileState.content ? 'Untitled' : '');
+      : '';
 
-    const modeIndicator = editMode ? '[Edit]' : '[View]';
     const title = fileName
-      ? `${fileName} ${modeIndicator} - Markdown Viewer`
-      : `Markdown Viewer ${modeIndicator}`;
+      ? `${fileName} - Markdown Viewer`
+      : 'Markdown Viewer';
 
     window.setTitle(title);
-  }, [editMode, fileState.filePath, fileState.content]);
+  }, [fileState.filePath]);
 
   const setMenuEnabled = useCallback(
     async (itemId: string, enabled: boolean) => {
@@ -139,6 +139,23 @@ function App() {
 
     void updateRecentMenu();
   }, [menuReady, recentFiles]);
+
+  // Toggle EDIT menu visibility based on edit mode
+  useEffect(() => {
+    if (!menuReady) {
+      return;
+    }
+
+    const toggleEditMenu = async () => {
+      try {
+        await invoke('set_edit_menu_visible', { visible: editMode });
+      } catch (error) {
+        console.error('Error toggling edit menu:', error);
+      }
+    };
+
+    void toggleEditMenu();
+  }, [menuReady, editMode]);
 
   useEffect(() => {
     let mounted = true;
@@ -384,16 +401,23 @@ function App() {
   }, []);
 
   return (
-    <div className="h-screen w-screen overflow-hidden">
-      {editMode ? (
-        <Editor
-          content={fileState.content}
-          onChange={handleContentChange}
-          theme={theme}
-        />
-      ) : (
-        <Viewer content={fileState.content} />
-      )}
+    <div className="h-screen w-screen overflow-hidden" style={{ display: 'flex', flexDirection: 'column' }}>
+      <Toolbar
+        editMode={editMode}
+        onToggleMode={handleToggleMode}
+        disabled={!isDocumentOpen}
+      />
+      <div style={{ flex: 1, overflow: 'hidden' }}>
+        {editMode ? (
+          <Editor
+            content={fileState.content}
+            onChange={handleContentChange}
+            theme={theme}
+          />
+        ) : (
+          <Viewer content={fileState.content} />
+        )}
+      </div>
     </div>
   );
 }

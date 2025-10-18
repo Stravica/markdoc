@@ -225,3 +225,103 @@ body {
 .overflow-hidden {
   overflow: hidden;
 }
+
+/* Welcome message styling */
+.welcome-message {
+  color: #888;
+}
+
+@media (prefers-color-scheme: dark) {
+  .welcome-message {
+    color: #666;
+  }
+}
+
+/* Toolbar styling */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 12px;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #e0e0e0;
+  user-select: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .toolbar {
+    background-color: #2a2a2a;
+    border-bottom-color: #404040;
+  }
+}
+
+.toolbar-left,
+.toolbar-center,
+.toolbar-right {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.toolbar-center {
+  justify-content: center;
+}
+
+.toolbar-right {
+  justify-content: flex-end;
+}
+
+.toolbar-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #333;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.toolbar-button:hover:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.toolbar-button:active:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+.toolbar-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (prefers-color-scheme: dark) {
+  .toolbar-button {
+    color: #e5e5e5;
+  }
+
+  .toolbar-button:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .toolbar-button:active:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.15);
+  }
+}
+
+.toolbar-mode-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #666;
+}
+
+@media (prefers-color-scheme: dark) {
+  .toolbar-mode-label {
+    color: #999;
+  }
+}

@@ -11,6 +11,7 @@ struct MenuHandles {
     file_save_as: MenuItem<Wry>,
     toggle_mode: MenuItem<Wry>,
     recent_files: Submenu<Wry>,
+    edit_menu: Submenu<Wry>,
 }
 
 #[derive(Default)]
@@ -153,6 +154,55 @@ fn is_menu_ready(state: State<ManagedMenuState>) -> Result<bool, String> {
     Ok(guard.handles.is_some())
 }
 
+#[tauri::command]
+fn set_edit_menu_visible(
+    app: AppHandle,
+    state: State<ManagedMenuState>,
+    visible: bool,
+) -> Result<(), String> {
+    let (file_submenu, edit_submenu) = {
+        let guard = state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock menu state".to_string())?;
+        let handles = guard
+            .handles
+            .as_ref()
+            .ok_or_else(|| "Menu handles not initialised".to_string())?;
+
+        // Get current menu and submenus
+        let menu = app.menu().ok_or_else(|| "No menu found".to_string())?;
+        let file_submenu = menu.get("File").ok_or_else(|| "File menu not found".to_string())?;
+        (file_submenu, handles.edit_menu.clone())
+    };
+
+    let app_clone = app.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let result = (|| -> Result<(), String> {
+            let menu = if visible {
+                MenuBuilder::new(&app_clone)
+                    .item(&file_submenu)
+                    .item(&edit_submenu)
+                    .build()
+                    .map_err(|e| e.to_string())?
+            } else {
+                MenuBuilder::new(&app_clone)
+                    .item(&file_submenu)
+                    .build()
+                    .map_err(|e| e.to_string())?
+            };
+
+            app_clone.set_menu(menu).map_err(|e| e.to_string())?;
+            Ok(())
+        })();
+        let _ = tx.send(result);
+    })
+    .map_err(|e| e.to_string())?;
+
+    rx.recv().map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -164,7 +214,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             update_menu_state,
             update_recent_files_menu,
-            is_menu_ready
+            is_menu_ready,
+            set_edit_menu_visible
         ])
         .setup(|app| {
             // MENU ITEMS
@@ -243,6 +294,7 @@ pub fn run() {
                     file_save_as: file_save_as.clone(),
                     toggle_mode: toggle_mode.clone(),
                     recent_files: recent_files_submenu.clone(),
+                    edit_menu: edit_submenu.clone(),
                 });
                 guard.recent_mapping.clear();
             }
