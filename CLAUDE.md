@@ -110,8 +110,8 @@ npm run lint
 
 ## Known Issues & Gotchas
 
-### Bundle Identifier Warning
-The bundle identifier `com.markdownviewer.app` ends with `.app` which conflicts with macOS bundle extensions. Consider changing to `com.markdownviewer.mdviewer` in `src-tauri/tauri.conf.json`.
+### Bundle Identifier
+The bundle identifier is `com.markdownviewer.mdviewer`. Avoid using identifiers that end with `.app`, as that conflicts with the macOS bundle extension.
 
 ### Chunk Size Warning
 The main JS bundle is ~1MB due to CodeMirror and markdown-it. Consider code-splitting if this becomes an issue:
