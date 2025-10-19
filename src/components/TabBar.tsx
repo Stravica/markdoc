@@ -1,5 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { useState, useRef } from 'react';
 import { DocumentId, TabInfo } from '../types';
 
 interface TabBarProps {
@@ -22,6 +21,7 @@ export function TabBar({
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
+  const [wasDroppedOnTab, setWasDroppedOnTab] = useState(false);
   const tabBarRef = useRef<HTMLDivElement>(null);
 
   const DETACH_THRESHOLD = 100; // pixels to drag vertically before detaching
@@ -29,6 +29,7 @@ export function TabBar({
   const handleDragStart = (e: React.DragEvent, index: number) => {
     setDraggedIndex(index);
     setDragStartPos({ x: e.clientX, y: e.clientY });
+    setWasDroppedOnTab(false);
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', index.toString());
   };
@@ -49,31 +50,35 @@ export function TabBar({
   const handleDrop = (e: React.DragEvent, index: number) => {
     e.preventDefault();
 
+    // Mark that we dropped on a tab (for reordering)
+    setWasDroppedOnTab(true);
+
     if (draggedIndex !== null && draggedIndex !== index) {
       onTabReorder(draggedIndex, index);
     }
 
-    setDraggedIndex(null);
     setDragOverIndex(null);
-    setDragStartPos(null);
   };
 
   const handleDragEnd = (e: React.DragEvent) => {
-    // Check if dragged far enough to detach
-    if (dragStartPos && draggedIndex !== null && onTabDetach) {
+    // Only check for detachment if we didn't drop on another tab
+    if (!wasDroppedOnTab && dragStartPos && draggedIndex !== null && onTabDetach) {
       const deltaY = Math.abs(e.clientY - dragStartPos.y);
 
       if (deltaY > DETACH_THRESHOLD) {
         const tab = tabs[draggedIndex];
         if (tab) {
+          console.log('Detaching tab:', tab.title, 'deltaY:', deltaY);
           onTabDetach(tab.id, e.clientX, e.clientY);
         }
       }
     }
 
+    // Reset all state
     setDraggedIndex(null);
     setDragOverIndex(null);
     setDragStartPos(null);
+    setWasDroppedOnTab(false);
   };
 
   const handleCloseClick = (e: React.MouseEvent, tabId: DocumentId) => {

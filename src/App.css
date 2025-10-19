@@ -724,3 +724,83 @@ body {
   width: 16px;
   height: 16px;
 }
+
+/* Detached window toolbar styling */
+.detached-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 12px;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #e0e0e0;
+  user-select: none;
+  overflow: visible;
+  position: relative;
+  z-index: 10;
+}
+
+@media (prefers-color-scheme: dark) {
+  .detached-toolbar {
+    background-color: #2a2a2a;
+    border-bottom-color: #404040;
+  }
+}
+
+.detached-toolbar-left,
+.detached-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detached-file-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  margin-left: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .detached-file-name {
+    color: #e5e5e5;
+  }
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 20px;
+  background-color: #d0d0d0;
+  margin: 0 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .toolbar-divider {
+    background-color: #404040;
+  }
+}
+
+/* Active state for toggle buttons */
+.detached-toolbar .toolbar-button.active {
+  background-color: rgba(0, 102, 204, 0.15);
+  color: #0066cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  .detached-toolbar .toolbar-button.active {
+    background-color: rgba(77, 159, 255, 0.2);
+    color: #4d9fff;
+  }
+}
+
+/* Button with text styling */
+.detached-toolbar .toolbar-button {
+  gap: 6px;
+  width: auto;
+  padding: 0 10px;
+}
+
+.detached-toolbar .toolbar-button span {
+  font-size: 12px;
+  font-weight: 500;
+}

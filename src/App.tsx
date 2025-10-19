@@ -12,6 +12,7 @@ import { Footer } from './components/Footer';
 import { TabBar } from './components/TabBar';
 import { useTheme } from './hooks/useTheme';
 import { WindowPreferences, WindowSize, Document, DocumentId, TabInfo, RegistryState, DocumentUpdate } from './types';
+import { createDetachedWindow } from './utils/windowManager';
 import './App.css';
 
 const RECENT_FILES_KEY = 'markdown-viewer-recent-files';
@@ -39,6 +40,7 @@ function App() {
     null,
   );
   const resizeTimeoutRef = useRef<number | null>(null);
+  const initializedRef = useRef(false);
   const theme = useTheme();
   const handlersRef = useRef({
     handleNew: () => {},
@@ -65,21 +67,40 @@ function App() {
   // Initialize: Load first document or create empty one
   useEffect(() => {
     const initializeDocuments = async () => {
+      if (initializedRef.current) {
+        console.log('[Init] Already initialized, skipping');
+        return;
+      }
+      initializedRef.current = true;
+      console.log('[Init] Starting initialization');
+
       try {
         const docs = await invoke<Document[]>('get_all_documents');
+        console.log('[Init] Existing documents:', docs.length);
+
         if (docs.length === 0) {
           // Create initial empty document
+          console.log('[Init] Creating initial document');
           const docId = await invoke<string>('create_document', {
             content: '',
-            file_path: null
+            filePath: null
           });
           // Set it as active
-          await invoke('set_active_document', { doc_id: docId });
+          await invoke('set_active_document', { docId: docId });
+          console.log('[Init] Created and activated document:', docId);
+
+          // Don't manually set state - let the registry listener handle it
         } else {
-          // Documents already exist, get active one
+          // Documents already exist, load them
+          console.log('[Init] Loading existing documents');
+          setDocuments(docs);
           const activeId = await invoke<string | null>('get_active_document_id');
           if (activeId) {
             setActiveDocumentId(activeId);
+          } else if (docs.length > 0) {
+            // If no active document but we have documents, activate the first one
+            await invoke('set_active_document', { docId: docs[0].id });
+            setActiveDocumentId(docs[0].id);
           }
         }
       } catch (error) {
@@ -94,6 +115,7 @@ function App() {
   useEffect(() => {
     const setupListener = async () => {
       const unlisten = await listen<RegistryState>('registry://state', ({ payload }) => {
+        console.log('[Registry] State update received:', payload.documents.length, 'documents');
         setDocuments(payload.documents);
         if (payload.active_index !== null && payload.documents[payload.active_index]) {
           setActiveDocumentId(payload.documents[payload.active_index].id);
@@ -321,7 +343,7 @@ function App() {
 
   // Toggle autosize
   const handleToggleAutosize = useCallback(() => {
-    setWindowPrefs((prev) => ({
+    setWindowPrefs((prev: WindowPreferences) => ({
       ...prev,
       autosize: !prev.autosize,
     }));
@@ -357,13 +379,13 @@ function App() {
         clearTimeout(resizeTimeoutRef.current);
       }
 
-      resizeTimeoutRef.current = window.setTimeout(async () => {
+      resizeTimeoutRef.current = setTimeout(async () => {
         try {
-          const window = getCurrentWindow();
-          const size = await window.innerSize();
+          const tauriWindow = getCurrentWindow();
+          const size = await tauriWindow.innerSize();
 
           // Save the current size for the current mode
-          setWindowPrefs((prev) => ({
+          setWindowPrefs((prev: WindowPreferences) => ({
             ...prev,
             ...(editMode
               ? { editorSize: { width: size.width, height: size.height } }
@@ -372,11 +394,11 @@ function App() {
         } catch (error) {
           console.error('Error tracking window size:', error);
         }
-      }, 500); // 500ms debounce
+      }, 500) as unknown as number; // 500ms debounce
     };
 
-    const window = getCurrentWindow();
-    const unlisten = window.onResized(handleResize);
+    const tauriWindow = getCurrentWindow();
+    const unlisten = tauriWindow.onResized(handleResize);
 
     return () => {
       if (resizeTimeoutRef.current !== null) {
@@ -395,17 +417,19 @@ function App() {
 
   // Handle NEW - create new document
   const handleNew = useCallback(async () => {
+    console.log('[NEW] handleNew called');
     try {
       const docId = await invoke<string>('create_document', {
         content: '',
-        file_path: null,
+        filePath: null,
       });
+      console.log('[NEW] Created document:', docId);
       // Set as active and switch to edit mode
-      await invoke('set_active_document', { doc_id: docId });
+      await invoke('set_active_document', { docId: docId });
       setEditMode(true);
     } catch (error) {
       console.error('Error creating new document:', error);
-      alert('Failed to create new document');
+      console.error('Failed to create new document');
     }
   }, []);
 
@@ -436,17 +460,16 @@ function App() {
         // Create new document with file content
         const docId = await invoke<string>('create_document', {
           content,
-          file_path: target,
+          filePath: target,
         });
 
         // Set as active
-        await invoke('set_active_document', { doc_id: docId });
+        await invoke('set_active_document', { docId: docId });
         setEditMode(false);
         addToRecentFiles(target);
       }
     } catch (error) {
       console.error('Error opening file:', error);
-      alert('Failed to open file');
     }
   }, [addToRecentFiles]);
 
@@ -465,13 +488,12 @@ function App() {
     }
 
     try {
-      await invoke('close_document', { doc_id: activeDocumentId });
+      await invoke('close_document', { docId: activeDocumentId });
 
       // If no documents left, optionally create a new empty one
       // For now, just let it be empty
     } catch (error) {
       console.error('Error closing document:', error);
-      alert('Failed to close document');
     }
   }, [activeDocumentId, confirmUnsavedChanges]);
 
@@ -496,11 +518,11 @@ function App() {
 
         // Update document with new file path and mark as saved
         await invoke('update_document_file_path', {
-          doc_id: activeDocument.id,
-          file_path: selected
+          docId: activeDocument.id,
+          filePath: selected
         });
         await invoke('mark_document_saved', {
-          doc_id: activeDocument.id,
+          docId: activeDocument.id,
           timestamp: Date.now()
         });
 
@@ -508,7 +530,6 @@ function App() {
       }
     } catch (error) {
       console.error('Error saving file:', error);
-      alert('Failed to save file');
     }
   }, [activeDocument, addToRecentFiles]);
 
@@ -526,12 +547,11 @@ function App() {
     try {
       await writeTextFile(activeDocument.file_path, activeDocument.content);
       await invoke('mark_document_saved', {
-        doc_id: activeDocument.id,
+        docId: activeDocument.id,
         timestamp: Date.now()
       });
     } catch (error) {
       console.error('Error saving file:', error);
-      alert('Failed to save file');
     }
   }, [activeDocument, handleSaveAs]);
 
@@ -543,7 +563,7 @@ function App() {
 
     try {
       await invoke('update_document_content', {
-        doc_id: activeDocumentId,
+        docId: activeDocumentId,
         content: newContent,
       });
     } catch (error) {
@@ -559,7 +579,7 @@ function App() {
   // Tab handlers
   const handleTabClick = useCallback(async (tabId: DocumentId) => {
     try {
-      await invoke('set_active_document', { doc_id: tabId });
+      await invoke('set_active_document', { docId: tabId });
     } catch (error) {
       console.error('Error switching tab:', error);
     }
@@ -574,7 +594,7 @@ function App() {
     }
 
     try {
-      await invoke('close_document', { doc_id: tabId });
+      await invoke('close_document', { docId: tabId });
     } catch (error) {
       console.error('Error closing tab:', error);
     }
@@ -582,17 +602,43 @@ function App() {
 
   const handleTabReorder = useCallback(async (fromIndex: number, toIndex: number) => {
     try {
-      await invoke('reorder_tabs', { from_index: fromIndex, to_index: toIndex });
+      await invoke('reorder_tabs', { fromIndex: fromIndex, toIndex: toIndex });
     } catch (error) {
       console.error('Error reordering tabs:', error);
     }
   }, []);
 
   const handleTabDetach = useCallback(async (tabId: DocumentId, x: number, y: number) => {
-    console.log('Tab detach requested:', tabId, 'at position:', x, y);
-    // TODO: Implement window creation in Phase 3
-    alert('Tab detachment will be implemented in Phase 3');
-  }, []);
+    try {
+      // Find the document to get its title
+      const doc = documents.find(d => d.id === tabId);
+      if (!doc) {
+        console.error('Document not found for detach:', tabId);
+        return;
+      }
+
+      const title = doc.file_path
+        ? (doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled')
+        : 'Untitled';
+
+      // Generate unique window label
+      const windowLabel = `detached_${tabId}`;
+
+      // Call backend to detach the document
+      await invoke('detach_document', {
+        docId: tabId,
+        windowLabel: windowLabel,
+      });
+
+      // Create the detached window
+      await createDetachedWindow(tabId, title, { x, y });
+
+      console.log('Tab detached successfully:', tabId);
+    } catch (error) {
+      console.error('Error detaching tab:', error);
+      console.error('Failed to detach tab:', error);
+    }
+  }, [documents]);
 
   // Listen for menu events
   useEffect(() => {
@@ -665,6 +711,10 @@ function App() {
 
   return (
     <div className="h-screen w-screen overflow-hidden" style={{ display: 'flex', flexDirection: 'column' }}>
+      {/* Debug info */}
+      <div style={{ background: '#fffacd', padding: '4px 8px', fontSize: '11px', fontFamily: 'monospace' }}>
+        DEBUG: {documents.length} docs | Active: {activeDocumentId || 'none'} | Initialized: {initializedRef.current ? 'yes' : 'no'}
+      </div>
       <Toolbar
         onNew={handleNew}
         onOpen={handleOpen}
