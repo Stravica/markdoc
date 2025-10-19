@@ -457,21 +457,52 @@ function App() {
       if (target) {
         const content = await readTextFile(target);
 
-        // Create new document with file content
-        const docId = await invoke<string>('create_document', {
-          content,
-          filePath: target,
-        });
+        // Check if active tab is uninitialised (empty, untitled, no changes)
+        const isActiveTabUninitialised = activeDocument &&
+          activeDocument.file_path === null &&
+          activeDocument.content === '' &&
+          !activeDocument.has_unsaved_changes;
 
-        // Set as active
-        await invoke('set_active_document', { docId: docId });
+        if (isActiveTabUninitialised && activeDocument) {
+          // Reuse the existing uninitialised tab
+          console.log('[OPEN] Reusing uninitialised tab:', activeDocument.id);
+          await invoke('update_document_content', {
+            docId: activeDocument.id,
+            content,
+          });
+          await invoke('update_document_file_path', {
+            docId: activeDocument.id,
+            filePath: target,
+          });
+          await invoke('mark_document_saved', {
+            docId: activeDocument.id,
+            timestamp: Date.now(),
+          });
+
+          // Fetch and update state immediately instead of waiting for events
+          const updatedDoc = await invoke<Document>('get_document', { docId: activeDocument.id });
+          setDocuments(prev => prev.map(doc =>
+            doc.id === activeDocument.id ? updatedDoc : doc
+          ));
+        } else {
+          // Create new document with file content
+          console.log('[OPEN] Creating new tab for file');
+          const docId = await invoke<string>('create_document', {
+            content,
+            filePath: target,
+          });
+
+          // Set as active
+          await invoke('set_active_document', { docId: docId });
+        }
+
         setEditMode(false);
         addToRecentFiles(target);
       }
     } catch (error) {
       console.error('Error opening file:', error);
     }
-  }, [addToRecentFiles]);
+  }, [addToRecentFiles, activeDocument]);
 
   const handleOpen = useCallback(() => {
     void openFile();
