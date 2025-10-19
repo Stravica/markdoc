@@ -14,6 +14,7 @@ const md = new MarkdownIt({
 
 export function Viewer({ content }: ViewerProps) {
   const viewerRef = useRef<HTMLDivElement>(null);
+  const isWelcomeMessage = !content;
 
   useEffect(() => {
     if (viewerRef.current) {
@@ -27,7 +28,7 @@ export function Viewer({ content }: ViewerProps) {
       <div className="max-w-4xl mx-auto px-8 py-12">
         <div
           ref={viewerRef}
-          className="markdown-body prose dark:prose-invert max-w-none"
+          className={`markdown-body prose dark:prose-invert max-w-none ${isWelcomeMessage ? 'welcome-message' : ''}`}
         />
       </div>
     </div>

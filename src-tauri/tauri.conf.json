@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Markdown Viewer",
+  "productName": "MarkdownViewer",
   "version": "0.1.0",
-  "identifier": "com.markdownviewer.app",
+  "identifier": "com.markdownviewer.mdviewer",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -10,6 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "Markdown Viewer",
@@ -20,7 +21,26 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "capabilities": [
+        {
+          "identifier": "main-capability",
+          "description": "Main window capability",
+          "windows": ["main"],
+          "permissions": [
+            "core:default",
+            "core:event:allow-listen",
+            "core:window:allow-set-title",
+            "core:window:allow-set-size",
+            "core:window:allow-inner-size",
+            "core:menu:default",
+            "dialog:allow-open",
+            "dialog:allow-save",
+            "fs:allow-read-text-file",
+            "fs:allow-write-text-file"
+          ]
+        }
+      ]
     }
   },
   "bundle": {

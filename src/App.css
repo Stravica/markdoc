@@ -161,23 +161,44 @@ body {
 /* Split pane styles */
 .split-pane {
   display: flex;
-  height: 100vh;
+  height: 100%;
+  width: 100%;
 }
 
 .editor-pane {
-  flex: 1;
   overflow: auto;
-  border-right: 1px solid #d0d0d0;
+  position: relative;
 }
 
 @media (prefers-color-scheme: dark) {
   .editor-pane {
-    border-color: #404040;
+    background-color: #1a1a1a;
+  }
+}
+
+.split-divider {
+  width: 4px;
+  background-color: #d0d0d0;
+  cursor: col-resize;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.split-divider:hover {
+  background-color: #0066cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  .split-divider {
+    background-color: #404040;
+  }
+
+  .split-divider:hover {
+    background-color: #4d9fff;
   }
 }
 
 .preview-pane {
-  flex: 1;
   overflow: auto;
   padding: 2rem;
 }
@@ -224,4 +245,300 @@ body {
 
 .overflow-hidden {
   overflow: hidden;
+}
+
+/* Welcome message styling */
+.welcome-message {
+  color: #888;
+}
+
+@media (prefers-color-scheme: dark) {
+  .welcome-message {
+    color: #666;
+  }
+}
+
+/* Toolbar styling */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 12px;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #e0e0e0;
+  user-select: none;
+  overflow: visible;
+  position: relative;
+  z-index: 10;
+}
+
+@media (prefers-color-scheme: dark) {
+  .toolbar {
+    background-color: #2a2a2a;
+    border-bottom-color: #404040;
+  }
+}
+
+.toolbar-left,
+.toolbar-center,
+.toolbar-right {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.toolbar-center {
+  justify-content: center;
+}
+
+.toolbar-right {
+  justify-content: flex-end;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.toolbar-separator {
+  width: 1px;
+  height: 20px;
+  background-color: #d0d0d0;
+  margin: 0 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .toolbar-separator {
+    background-color: #404040;
+  }
+}
+
+.toolbar-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #333;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.toolbar-button:hover:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.toolbar-button:active:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+.toolbar-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.toolbar-button-active {
+  background-color: rgba(0, 102, 204, 0.15);
+  color: #0066cc;
+}
+
+.toolbar-button-active:hover:not(:disabled) {
+  background-color: rgba(0, 102, 204, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  .toolbar-button {
+    color: #e5e5e5;
+  }
+
+  .toolbar-button:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .toolbar-button:active:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .toolbar-button-active {
+    background-color: rgba(77, 159, 255, 0.2);
+    color: #4d9fff;
+  }
+
+  .toolbar-button-active:hover:not(:disabled) {
+    background-color: rgba(77, 159, 255, 0.3);
+  }
+}
+
+/* Dirty indicator */
+.dirty-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ff9500;
+}
+
+@media (prefers-color-scheme: dark) {
+  .dirty-indicator {
+    color: #ff9f0a;
+  }
+}
+
+/* CodeMirror cursor styling - make it more visible */
+.cm-editor .cm-cursor,
+.cm-editor .cm-cursor-primary {
+  border-left-width: 2px !important;
+  border-left-color: #000000 !important;
+  animation: blink 1.2s steps(1) infinite;
+}
+
+@media (prefers-color-scheme: dark) {
+  .cm-editor .cm-cursor,
+  .cm-editor .cm-cursor-primary {
+    border-left-color: #ffffff !important;
+  }
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+
+/* Tooltip styling */
+.tooltip-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: rgba(0, 0, 0, 0.92);
+  color: #ffffff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 9999;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.tooltip-hidden {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.tooltip-visible {
+  visibility: visible;
+  animation: tooltipFadeIn 0.15s ease-out;
+}
+
+.tooltip::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-bottom-color: rgba(0, 0, 0, 0.92);
+}
+
+/* Left-aligned tooltip (when it would overflow on the left) */
+.tooltip-left {
+  left: 0;
+  transform: translateX(0);
+}
+
+.tooltip-left::after {
+  left: 12px;
+  transform: translateX(0);
+}
+
+/* Right-aligned tooltip (when it would overflow on the right) */
+.tooltip-right {
+  left: auto;
+  right: 0;
+  transform: translateX(0);
+}
+
+.tooltip-right::after {
+  left: auto;
+  right: 12px;
+  transform: translateX(0);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tooltip {
+    background-color: rgba(50, 50, 50, 0.95);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  }
+
+  .tooltip::after {
+    border-bottom-color: rgba(50, 50, 50, 0.95);
+  }
+}
+
+@keyframes tooltipFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Footer styling */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  padding: 0 12px;
+  background-color: #f0f0f0;
+  border-top: 1px solid #e0e0e0;
+  user-select: none;
+  font-size: 11px;
+  color: #666;
+  flex-shrink: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .footer {
+    background-color: #252525;
+    border-top-color: #3a3a3a;
+    color: #888;
+  }
+}
+
+.footer-left,
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-item {
+  white-space: nowrap;
+}
+
+.footer-separator {
+  color: #ccc;
+  font-weight: 300;
+}
+
+@media (prefers-color-scheme: dark) {
+  .footer-separator {
+    color: #555;
+  }
 }
