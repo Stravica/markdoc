@@ -478,6 +478,27 @@ body {
   transform: translateX(0);
 }
 
+/* Tooltip positioned above element */
+.tooltip-above {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.tooltip-above::after {
+  bottom: auto;
+  top: 100%;
+  border-bottom-color: transparent;
+  border-top-color: rgba(0, 0, 0, 0.92);
+}
+
+.tooltip-above.tooltip-left::after {
+  top: 100%;
+}
+
+.tooltip-above.tooltip-right::after {
+  top: 100%;
+}
+
 @media (prefers-color-scheme: dark) {
   .tooltip {
     background-color: rgba(50, 50, 50, 0.95);
@@ -486,6 +507,11 @@ body {
 
   .tooltip::after {
     border-bottom-color: rgba(50, 50, 50, 0.95);
+  }
+
+  .tooltip-above::after {
+    border-bottom-color: transparent;
+    border-top-color: rgba(50, 50, 50, 0.95);
   }
 }
 
@@ -511,6 +537,9 @@ body {
   font-size: 11px;
   color: #666;
   flex-shrink: 0;
+  overflow: visible;
+  position: relative;
+  z-index: 10;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -541,4 +570,299 @@ body {
   .footer-separator {
     color: #555;
   }
+}
+
+/* Tab bar styling */
+.tab-bar-wrapper {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  background-color: #e8e8e8;
+  border-bottom: 1px solid #d0d0d0;
+  user-select: none;
+  flex-shrink: 0;
+  overflow: visible;
+  position: relative;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab-bar-wrapper {
+    background-color: #252525;
+    border-bottom-color: #404040;
+  }
+}
+
+.tab-bar {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+
+.tab-list {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 12px;
+  background-color: transparent;
+  border-right: 1px solid #d0d0d0;
+  color: #666;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  min-width: 120px;
+  max-width: 200px;
+  position: relative;
+}
+
+.tab:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+  color: #333;
+}
+
+.tab-active {
+  background-color: #ffffff;
+  color: #1a1a1a;
+  font-weight: 500;
+}
+
+.tab-active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: #0066cc;
+}
+
+.tab-dragging {
+  opacity: 0.5;
+}
+
+.tab-drag-over {
+  border-left: 2px solid #0066cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab {
+    border-right-color: #404040;
+    color: #888;
+  }
+
+  .tab:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #e5e5e5;
+  }
+
+  .tab-active {
+    background-color: #1a1a1a;
+    color: #e5e5e5;
+  }
+
+  .tab-active::after {
+    background-color: #4d9fff;
+  }
+
+  .tab-drag-over {
+    border-left-color: #4d9fff;
+  }
+}
+
+.tab-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tab-dirty-indicator {
+  color: #ff9500;
+  font-size: 18px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab-dirty-indicator {
+    color: #ff9f0a;
+  }
+}
+
+.tab-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.tab-close:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab-close:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+  }
+}
+
+/* Tab bar actions (NEW/OPEN buttons on the right) */
+.tab-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  flex-shrink: 0;
+  overflow: visible;
+  position: relative;
+}
+
+.tab-bar-actions .toolbar-button {
+  width: 32px;
+  height: 32px;
+}
+
+.tab-bar-actions .toolbar-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Tab toolbar styling - secondary to global toolbar */
+.tab-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 10px;
+  background-color: #fdfdfd;
+  border-bottom: 1px solid #ececec;
+  user-select: none;
+  overflow: visible;
+  position: relative;
+  z-index: 9;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab-toolbar {
+    background-color: #1d1d1d;
+    border-bottom-color: #333333;
+  }
+}
+
+/* Smaller buttons for tab toolbar */
+.tab-toolbar .toolbar-button {
+  width: 28px;
+  height: 28px;
+}
+
+.tab-toolbar .toolbar-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Detached window toolbar styling */
+.detached-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 12px;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #e0e0e0;
+  user-select: none;
+  overflow: visible;
+  position: relative;
+  z-index: 10;
+}
+
+@media (prefers-color-scheme: dark) {
+  .detached-toolbar {
+    background-color: #2a2a2a;
+    border-bottom-color: #404040;
+  }
+}
+
+.detached-toolbar-left,
+.detached-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detached-file-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  margin-left: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .detached-file-name {
+    color: #e5e5e5;
+  }
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 20px;
+  background-color: #d0d0d0;
+  margin: 0 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .toolbar-divider {
+    background-color: #404040;
+  }
+}
+
+/* Active state for toggle buttons */
+.detached-toolbar .toolbar-button.active {
+  background-color: rgba(0, 102, 204, 0.15);
+  color: #0066cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  .detached-toolbar .toolbar-button.active {
+    background-color: rgba(77, 159, 255, 0.2);
+    color: #4d9fff;
+  }
+}
+
+/* Button with text styling */
+.detached-toolbar .toolbar-button {
+  gap: 6px;
+  width: auto;
+  padding: 0 10px;
+}
+
+.detached-toolbar .toolbar-button span {
+  font-size: 12px;
+  font-weight: 500;
 }

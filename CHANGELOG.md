@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.0] - 2024-10-17
 
 ### Added
-- Initial release of Markdown Viewer
+- Initial release of MarkDoc
 - Dual mode interface (viewer and editor modes)
 - Native menu integration with keyboard shortcuts
 - File operations (NEW, OPEN, CLOSE, SAVE, SAVE AS)

@@ -18,7 +18,7 @@ export function Viewer({ content }: ViewerProps) {
 
   useEffect(() => {
     if (viewerRef.current) {
-      const rendered = md.render(content || '# Welcome to Markdown Viewer\n\nStart by opening a file or creating a new one.');
+      const rendered = md.render(content || '# Welcome to MarkDoc\n\nStart by opening a file or creating a new one.');
       viewerRef.current.innerHTML = rendered;
     }
   }, [content]);

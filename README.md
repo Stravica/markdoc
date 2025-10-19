@@ -1,6 +1,6 @@
-# Markdown Viewer
+# MarkDoc
 
-A lightweight, cross-platform desktop application for viewing and editing Markdown files with a clean, native-looking interface.
+A lightweight, cross-platform desktop application for viewing and editing Markdown files with a clean, native-looking interface. By Stravica.
 
 ## Features
 
@@ -39,7 +39,7 @@ Split-pane with live preview for editing and writing.
 
 ### macOS
 
-Download the latest `.dmg` from the [Releases](../../releases) page, open it, and drag Markdown Viewer to your Applications folder.
+Download the latest `.dmg` from the [Releases](../../releases) page, open it, and drag MarkDoc to your Applications folder.
 
 ### Windows
 
@@ -50,8 +50,8 @@ Download the latest `.msi` installer from the [Releases](../../releases) page an
 Download the `.AppImage` from the [Releases](../../releases) page, make it executable, and run:
 
 ```bash
-chmod +x Markdown_Viewer_*.AppImage
-./Markdown_Viewer_*.AppImage
+chmod +x MarkDoc_*.AppImage
+./MarkDoc_*.AppImage
 ```
 
 ## Usage
@@ -90,8 +90,8 @@ chmod +x Markdown_Viewer_*.AppImage
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/markdown-viewer.git
-cd markdown-viewer
+git clone https://github.com/Stravica/markdoc.git
+cd markdoc
 
 # Install dependencies
 npm install
@@ -164,4 +164,4 @@ If you encounter any issues or have questions:
 
 ---
 
-Made with care for the Markdown community.
+Made by [Stravica](https://github.com/Stravica) for the Markdown community.

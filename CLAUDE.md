@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Markdown Viewer is a lightweight, cross-platform desktop application for viewing and editing Markdown files. Built with Tauri v2, React, and TypeScript, it provides a native-looking UI with minimal dependencies.
+MarkDoc is a lightweight, cross-platform desktop application for viewing and editing Markdown files. Built with Tauri v2, React, and TypeScript, it provides a native-looking UI with minimal dependencies. By Stravica.
 
 ## Technology Stack
 
@@ -20,7 +20,7 @@ Markdown Viewer is a lightweight, cross-platform desktop application for viewing
 ## Project Structure
 
 ```
-markdown-viewer/
+markdoc/
 ├── src/                      # React frontend
 │   ├── components/
 │   │   ├── Viewer.tsx       # Markdown preview component
@@ -69,7 +69,7 @@ interface FileState {
 }
 ```
 
-Recent files (max 10) persist to localStorage using key: `markdown-viewer-recent-files`
+Recent files (max 10) persist to localStorage using key: `markdoc-recent-files`
 
 ### Theme Detection (src/hooks/useTheme.ts)
 
@@ -104,14 +104,14 @@ npm run lint
 
 ## Build Output Locations
 
-- **macOS App**: `src-tauri/target/release/bundle/macos/Markdown Viewer.app`
-- **macOS DMG**: `src-tauri/target/release/bundle/dmg/Markdown Viewer_0.1.0_aarch64.dmg`
+- **macOS App**: `src-tauri/target/release/bundle/macos/MarkDoc.app`
+- **macOS DMG**: `src-tauri/target/release/bundle/dmg/MarkDoc_0.1.0_aarch64.dmg`
 - **Windows**: `src-tauri/target/release/bundle/msi/` (when built on Windows)
 
 ## Known Issues & Gotchas
 
 ### Bundle Identifier
-The bundle identifier is `com.markdownviewer.mdviewer`. Avoid using identifiers that end with `.app`, as that conflicts with the macOS bundle extension.
+The bundle identifier is `com.stravica.markdoc`. Avoid using identifiers that end with `.app`, as that conflicts with the macOS bundle extension.
 
 ### Chunk Size Warning
 The main JS bundle is ~1MB due to CodeMirror and markdown-it. Consider code-splitting if this becomes an issue:
@@ -160,7 +160,7 @@ When manipulating native menus on macOS with Tauri 2:
 
 ### Cargo.toml
 - Rust dependencies (all version "2.4")
-- Library name must be `markdown_viewer_lib` to avoid Windows conflicts
+- Library name must be `markdoc_lib` to avoid Windows conflicts
 
 ### postcss.config.js
 Currently configured for potential future needs:

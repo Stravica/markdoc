@@ -1,6 +1,6 @@
-# Contributing to Markdown Viewer
+# Contributing to MarkDoc
 
-Thank you for considering contributing to Markdown Viewer! This document outlines the process and guidelines for contributing.
+Thank you for considering contributing to MarkDoc! This document outlines the process and guidelines for contributing.
 
 ## Code of Conduct
 
@@ -178,4 +178,4 @@ By contributing, you agree that your contributions will be licensed under the MI
 
 ---
 
-Thank you for contributing to Markdown Viewer!
+Thank you for contributing to MarkDoc!

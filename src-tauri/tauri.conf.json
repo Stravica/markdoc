@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MarkdownViewer",
+  "productName": "MarkDoc",
   "version": "0.1.0",
-  "identifier": "com.markdownviewer.mdviewer",
+  "identifier": "com.stravica.markdoc",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Markdown Viewer",
+        "title": "MarkDoc",
         "width": 1200,
         "height": 800,
         "minWidth": 600,
@@ -30,13 +30,36 @@
           "permissions": [
             "core:default",
             "core:event:allow-listen",
+            "core:event:allow-emit",
+            "core:event:allow-emit-to",
             "core:window:allow-set-title",
             "core:window:allow-set-size",
             "core:window:allow-inner-size",
+            "core:window:allow-get-all-windows",
+            "core:webview:allow-create-webview-window",
+            "core:webview:allow-get-all-webviews",
+            "core:webview:allow-webview-close",
+            "core:webview:default",
             "core:menu:default",
             "dialog:allow-open",
             "dialog:allow-save",
             "fs:allow-read-text-file",
+            "fs:allow-write-text-file"
+          ]
+        },
+        {
+          "identifier": "detached-capability",
+          "description": "Capability for detached document windows",
+          "windows": ["detached_*"],
+          "permissions": [
+            "core:default",
+            "core:event:allow-listen",
+            "core:event:allow-emit",
+            "core:window:allow-set-title",
+            "core:window:allow-set-size",
+            "core:window:allow-inner-size",
+            "core:window:allow-is-maximized",
+            "dialog:allow-save",
             "fs:allow-write-text-file"
           ]
         }

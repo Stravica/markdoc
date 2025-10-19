@@ -1,4 +1,7 @@
-use std::{collections::HashMap, path::Path, sync::Mutex};
+mod document;
+
+use document::{broadcast_document_update, broadcast_registry_state, Document, DocumentId, ManagedDocumentRegistry, WindowLabel};
+use std::{collections::HashMap, fs, path::Path, sync::Mutex, time::UNIX_EPOCH};
 use tauri::{
     menu::{MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder},
     AppHandle, Emitter, Manager, State, Wry,
@@ -13,6 +16,7 @@ struct MenuHandles {
     recent_files: Submenu<Wry>,
     file_menu: Submenu<Wry>,
     edit_menu: Submenu<Wry>,
+    window_menu: Submenu<Wry>,
 }
 
 #[derive(Default)]
@@ -161,7 +165,7 @@ fn set_edit_menu_visible(
     state: State<ManagedMenuState>,
     visible: bool,
 ) -> Result<(), String> {
-    let (file_submenu, edit_submenu) = {
+    let (file_submenu, edit_submenu, window_submenu) = {
         let guard = state
             .0
             .lock()
@@ -171,7 +175,11 @@ fn set_edit_menu_visible(
             .as_ref()
             .ok_or_else(|| "Menu handles not initialised".to_string())?;
 
-        (handles.file_menu.clone(), handles.edit_menu.clone())
+        (
+            handles.file_menu.clone(),
+            handles.edit_menu.clone(),
+            handles.window_menu.clone(),
+        )
     };
 
     let app_clone = app.clone();
@@ -182,11 +190,13 @@ fn set_edit_menu_visible(
                 MenuBuilder::new(&app_clone)
                     .item(&file_submenu)
                     .item(&edit_submenu)
+                    .item(&window_submenu)
                     .build()
                     .map_err(|e| e.to_string())?
             } else {
                 MenuBuilder::new(&app_clone)
                     .item(&file_submenu)
+                    .item(&window_submenu)
                     .build()
                     .map_err(|e| e.to_string())?
             };
@@ -201,10 +211,274 @@ fn set_edit_menu_visible(
     rx.recv().map_err(|e| e.to_string())?
 }
 
+// ==================== DOCUMENT MANAGEMENT COMMANDS ====================
+
+#[tauri::command]
+fn create_document(
+    app: AppHandle,
+    state: State<ManagedDocumentRegistry>,
+    content: String,
+    file_path: Option<String>,
+) -> Result<DocumentId, String> {
+    let mut registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    let doc_id = registry.create_document(content, file_path)?;
+
+    // Broadcast updated state
+    broadcast_registry_state(&app, &registry);
+
+    Ok(doc_id)
+}
+
+#[tauri::command]
+fn get_document(
+    state: State<ManagedDocumentRegistry>,
+    doc_id: String,
+) -> Result<Document, String> {
+    let registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    registry
+        .get_document(&doc_id)
+        .cloned()
+        .ok_or_else(|| format!("Document {} not found", doc_id))
+}
+
+#[tauri::command]
+fn get_all_documents(state: State<ManagedDocumentRegistry>) -> Result<Vec<Document>, String> {
+    let registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    Ok(registry.get_main_window_documents())
+}
+
+#[tauri::command]
+fn get_active_document_id(state: State<ManagedDocumentRegistry>) -> Result<Option<String>, String> {
+    let registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    Ok(registry.get_active_document_id())
+}
+
+#[tauri::command]
+fn update_document_content(
+    app: AppHandle,
+    state: State<ManagedDocumentRegistry>,
+    doc_id: String,
+    content: String,
+) -> Result<(), String> {
+    let mut registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    registry.update_document(&doc_id, content)?;
+
+    // Broadcast update
+    if let Some(document) = registry.get_document(&doc_id) {
+        broadcast_document_update(&app, &doc_id, document);
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+fn mark_document_saved(
+    app: AppHandle,
+    state: State<ManagedDocumentRegistry>,
+    doc_id: String,
+    timestamp: i64,
+) -> Result<(), String> {
+    let mut registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    registry.mark_saved(&doc_id, timestamp)?;
+
+    // Broadcast update
+    if let Some(document) = registry.get_document(&doc_id) {
+        broadcast_document_update(&app, &doc_id, document);
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+fn update_document_file_path(
+    app: AppHandle,
+    state: State<ManagedDocumentRegistry>,
+    doc_id: String,
+    file_path: String,
+) -> Result<(), String> {
+    let mut registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    registry.update_file_path(&doc_id, file_path)?;
+
+    // Broadcast update
+    if let Some(document) = registry.get_document(&doc_id) {
+        broadcast_document_update(&app, &doc_id, document);
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+fn close_document(
+    app: AppHandle,
+    state: State<ManagedDocumentRegistry>,
+    doc_id: String,
+) -> Result<(), String> {
+    let mut registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    registry.close_document(&doc_id)?;
+
+    // Broadcast updated state
+    broadcast_registry_state(&app, &registry);
+
+    Ok(())
+}
+
+#[tauri::command]
+fn set_active_document(
+    app: AppHandle,
+    state: State<ManagedDocumentRegistry>,
+    doc_id: String,
+) -> Result<(), String> {
+    let mut registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    registry.set_active_document(&doc_id)?;
+
+    // Broadcast updated state
+    broadcast_registry_state(&app, &registry);
+
+    Ok(())
+}
+
+#[tauri::command]
+fn reorder_tabs(
+    app: AppHandle,
+    state: State<ManagedDocumentRegistry>,
+    from_index: usize,
+    to_index: usize,
+) -> Result<(), String> {
+    let mut registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    registry.reorder_tabs(from_index, to_index)?;
+
+    // Broadcast updated state
+    broadcast_registry_state(&app, &registry);
+
+    Ok(())
+}
+
+#[tauri::command]
+fn detach_document(
+    app: AppHandle,
+    state: State<ManagedDocumentRegistry>,
+    doc_id: String,
+    window_label: WindowLabel,
+) -> Result<(), String> {
+    let mut registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    registry.detach_document(&doc_id, window_label)?;
+
+    // Broadcast updated state
+    broadcast_registry_state(&app, &registry);
+
+    Ok(())
+}
+
+#[tauri::command]
+fn reattach_document(
+    app: AppHandle,
+    state: State<ManagedDocumentRegistry>,
+    doc_id: String,
+) -> Result<(), String> {
+    let window_label = {
+        let mut registry = state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock document registry".to_string())?;
+
+        let window_label = registry.reattach_document(&doc_id)?;
+
+        // Broadcast updated state
+        broadcast_registry_state(&app, &registry);
+
+        window_label
+    };
+
+    // Close the detached window if one was returned
+    if let Some(label) = window_label {
+        if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.close();
+        }
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+fn get_detached_windows(
+    state: State<ManagedDocumentRegistry>,
+) -> Result<Vec<(String, String)>, String> {
+    let registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock document registry".to_string())?;
+
+    Ok(registry.get_detached_windows())
+}
+
+#[tauri::command]
+fn get_file_modified_time(file_path: String) -> Result<i64, String> {
+    let metadata = fs::metadata(&file_path)
+        .map_err(|e| format!("Failed to read file metadata: {}", e))?;
+
+    let modified_time = metadata
+        .modified()
+        .map_err(|e| format!("Failed to get modified time: {}", e))?;
+
+    let duration = modified_time
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| format!("Failed to convert time: {}", e))?;
+
+    // Return as milliseconds (i64) to match JavaScript Date.now()
+    Ok(duration.as_millis() as i64)
+}
+
+// ==================== END DOCUMENT MANAGEMENT COMMANDS ====================
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(ManagedMenuState::default())
+        .manage(ManagedDocumentRegistry::new())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -213,7 +487,21 @@ pub fn run() {
             update_menu_state,
             update_recent_files_menu,
             is_menu_ready,
-            set_edit_menu_visible
+            set_edit_menu_visible,
+            create_document,
+            get_document,
+            get_all_documents,
+            get_active_document_id,
+            update_document_content,
+            mark_document_saved,
+            update_document_file_path,
+            close_document,
+            set_active_document,
+            reorder_tabs,
+            detach_document,
+            reattach_document,
+            get_detached_windows,
+            get_file_modified_time
         ])
         .setup(|app| {
             // MENU ITEMS
@@ -274,10 +562,27 @@ pub fn run() {
                 .item(&PredefinedMenuItem::select_all(app, None)?)
                 .build()?;
 
+            // WINDOW menu
+            let window_placeholder = MenuItemBuilder::with_id("window_placeholder", "No open windows")
+                .enabled(false)
+                .build(app)?;
+
+            let window_list_submenu = SubmenuBuilder::with_id(app, "window_list", "Open Windows")
+                .item(&window_placeholder)
+                .build()?;
+
+            let window_submenu = SubmenuBuilder::new(app, "Window")
+                .item(&PredefinedMenuItem::minimize(app, None)?)
+                .item(&PredefinedMenuItem::maximize(app, None)?)
+                .separator()
+                .item(&window_list_submenu)
+                .build()?;
+
             // Build and set the menu
             let menu = MenuBuilder::new(app)
                 .item(&file_submenu)
                 .item(&edit_submenu)
+                .item(&window_submenu)
                 .build()?;
 
             app.set_menu(menu)?;
@@ -294,6 +599,7 @@ pub fn run() {
                     recent_files: recent_files_submenu.clone(),
                     file_menu: file_submenu.clone(),
                     edit_menu: edit_submenu.clone(),
+                    window_menu: window_submenu.clone(),
                 });
                 guard.recent_mapping.clear();
             }

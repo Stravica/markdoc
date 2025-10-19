@@ -1,5 +1,5 @@
 {
-  "name": "--rc",
+  "name": "markdoc",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "cargo:clean": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo clean'",
+    "cargo:check": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo check'",
+    "cargo:build": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo build'"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.19.0",
@@ -26,6 +29,7 @@
     "@tauri-apps/plugin-opener": "^2.5.0",
     "@tauri-apps/plugin-os": "^2.3.1",
     "@types/markdown-it": "^14.1.2",
+    "@uiw/react-tabs-draggable": "^1.0.1",
     "markdown-it": "^14.1.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
