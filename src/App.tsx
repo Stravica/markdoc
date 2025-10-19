@@ -355,20 +355,39 @@ function App() {
 
   // Apply window size when switching modes (if autosize is enabled)
   useEffect(() => {
-    if (windowPrefs.autosize) {
-      const targetSize = editMode ? DEFAULT_EDITOR_SIZE : DEFAULT_VIEWER_SIZE;
-      void applyWindowSize(targetSize);
-    } else {
-      // When autosize is off, apply saved size for this mode
-      const savedSize = editMode ? windowPrefs.editorSize : windowPrefs.viewerSize;
-      if (savedSize) {
-        void applyWindowSize(savedSize);
-      } else {
-        // First time in this mode without autosize, use defaults
-        const defaultSize = editMode ? DEFAULT_EDITOR_SIZE : DEFAULT_VIEWER_SIZE;
-        void applyWindowSize(defaultSize);
+    const resizeWindow = async () => {
+      const tauriWindow = getCurrentWindow();
+
+      // Don't auto-resize if window is maximized
+      const isMaximized = await tauriWindow.isMaximized();
+      if (isMaximized) {
+        console.log('[Resize] Skipping auto-resize - window is maximized');
+        return;
       }
-    }
+
+      // Get current size to preserve height
+      const currentSize = await tauriWindow.innerSize();
+      const currentHeight = currentSize.height;
+
+      if (windowPrefs.autosize) {
+        // Only change width, keep current height
+        const targetWidth = editMode ? DEFAULT_EDITOR_SIZE.width : DEFAULT_VIEWER_SIZE.width;
+        await applyWindowSize({ width: targetWidth, height: currentHeight });
+      } else {
+        // When autosize is off, apply saved size for this mode
+        const savedSize = editMode ? windowPrefs.editorSize : windowPrefs.viewerSize;
+        if (savedSize) {
+          // Use saved width, keep current height
+          await applyWindowSize({ width: savedSize.width, height: currentHeight });
+        } else {
+          // First time in this mode without autosize, use default width with current height
+          const defaultWidth = editMode ? DEFAULT_EDITOR_SIZE.width : DEFAULT_VIEWER_SIZE.width;
+          await applyWindowSize({ width: defaultWidth, height: currentHeight });
+        }
+      }
+    };
+
+    void resizeWindow();
   }, [editMode, windowPrefs.autosize, windowPrefs.editorSize, windowPrefs.viewerSize, applyWindowSize]);
 
   // Track window resize events when autosize is off
