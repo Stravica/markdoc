@@ -15,3 +15,41 @@ export interface WindowPreferences {
   viewerSize: WindowSize | null;
   editorSize: WindowSize | null;
 }
+
+// ===== Multi-document & Tab Management Types =====
+
+export type DocumentId = string;
+
+export interface Document {
+  id: DocumentId;
+  content: string;
+  file_path: string | null;
+  has_unsaved_changes: boolean;
+  last_saved_at: number | null; // Unix timestamp
+}
+
+export interface TabInfo {
+  id: DocumentId;
+  title: string;
+  isDirty: boolean;
+  isActive: boolean;
+}
+
+export interface RegistryState {
+  documents: Document[];
+  active_index: number | null;
+}
+
+export interface DocumentUpdate {
+  docId: DocumentId;
+  document: Document;
+}
+
+// Window labels for detached windows
+export type WindowLabel = string;
+
+export interface DetachedWindowInfo {
+  label: WindowLabel;
+  documentId: DocumentId;
+  title: string;
+}
