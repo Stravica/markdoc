@@ -699,8 +699,8 @@ body {
   justify-content: space-between;
   height: 32px;
   padding: 0 10px;
-  background-color: #fafafa;
-  border-bottom: 1px solid #e8e8e8;
+  background-color: #fdfdfd;
+  border-bottom: 1px solid #ececec;
   user-select: none;
   overflow: visible;
   position: relative;
@@ -709,8 +709,8 @@ body {
 
 @media (prefers-color-scheme: dark) {
   .tab-toolbar {
-    background-color: #232323;
-    border-bottom-color: #3a3a3a;
+    background-color: #1d1d1d;
+    border-bottom-color: #333333;
   }
 }
 
