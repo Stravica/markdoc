@@ -256,6 +256,41 @@ function App() {
     void updateRecentMenu();
   }, [menuReady, recentFiles]);
 
+  // Update window list menu when documents or active document change
+  useEffect(() => {
+    if (!menuReady) {
+      return;
+    }
+
+    const updateWindowMenu = async () => {
+      try {
+        const detachedWindows = await invoke<[string, string, string][]>('get_detached_windows');
+
+        // Get active document title for main window
+        const activeTabTitle = activeDocument?.file_path
+          ? (activeDocument.file_path.split('/').pop() || activeDocument.file_path.split('\\').pop() || 'Untitled')
+          : 'Untitled';
+        const mainWindowTitle = `MarkDoc (${activeTabTitle})`;
+
+        // Start with main window
+        const windowList: [string, string][] = [
+          ['main', mainWindowTitle]
+        ];
+
+        // Add detached windows (now includes title in the third element)
+        detachedWindows.forEach(([windowLabel, _docId, title]) => {
+          windowList.push([windowLabel, title]);
+        });
+
+        await invoke('update_window_list_menu', { windows: windowList });
+      } catch (error) {
+        console.error('Error updating window list menu:', error);
+      }
+    };
+
+    void updateWindowMenu();
+  }, [menuReady, documents, activeDocument]);
+
   // Toggle EDIT menu visibility based on edit mode
   useEffect(() => {
     if (!menuReady) {

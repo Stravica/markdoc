@@ -314,13 +314,22 @@ impl DocumentRegistry {
         Ok(())
     }
 
-    /// Get all detached window labels
-    pub fn get_detached_windows(&self) -> Vec<(WindowLabel, DocumentId)> {
+    /// Get all detached window labels with their document titles
+    pub fn get_detached_windows(&self) -> Vec<(WindowLabel, DocumentId, String)> {
         self.documents
             .iter()
             .filter_map(|(id, entry)| {
                 if let DocumentLocation::DetachedWindow { window_label } = &entry.location {
-                    Some((window_label.clone(), id.clone()))
+                    let title = entry.document.file_path
+                        .as_ref()
+                        .and_then(|path| {
+                            std::path::Path::new(path)
+                                .file_name()
+                                .and_then(|name| name.to_str())
+                                .map(|s| s.to_string())
+                        })
+                        .unwrap_or_else(|| "Untitled".to_string());
+                    Some((window_label.clone(), id.clone(), title))
                 } else {
                     None
                 }

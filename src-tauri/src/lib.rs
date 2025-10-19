@@ -14,6 +14,7 @@ struct MenuHandles {
     file_save_as: MenuItem<Wry>,
     toggle_mode: MenuItem<Wry>,
     recent_files: Submenu<Wry>,
+    window_list: Submenu<Wry>,
     file_menu: Submenu<Wry>,
     edit_menu: Submenu<Wry>,
     window_menu: Submenu<Wry>,
@@ -23,6 +24,7 @@ struct MenuHandles {
 struct MenuState {
     handles: Option<MenuHandles>,
     recent_mapping: HashMap<String, String>,
+    window_mapping: HashMap<String, String>,
 }
 
 #[derive(Default)]
@@ -145,6 +147,80 @@ fn update_recent_files_menu(
             .lock()
             .map_err(|_| "Failed to lock menu state".to_string())?;
         guard.recent_mapping = mapping;
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+fn update_window_list_menu(
+    app: AppHandle,
+    state: State<ManagedMenuState>,
+    windows: Vec<(String, String)>, // Vec of (window_label, title)
+) -> Result<(), String> {
+    let window_list_submenu = {
+        let guard = state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock menu state".to_string())?;
+        let handles = guard
+            .handles
+            .as_ref()
+            .ok_or_else(|| "Menu handles not initialised".to_string())?;
+        handles.window_list.clone()
+    };
+
+    let app_handle = app.clone();
+    let windows_for_menu = windows.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let result = (|| -> Result<HashMap<String, String>, String> {
+            let existing_items = window_list_submenu.items().map_err(|e| e.to_string())?;
+            for index in (0..existing_items.len()).rev() {
+                window_list_submenu.remove_at(index).map_err(|e| e.to_string())?;
+            }
+
+            let mut mapping = HashMap::new();
+
+            if windows_for_menu.is_empty() {
+                let placeholder = MenuItemBuilder::with_id("window_placeholder", "No open windows")
+                    .enabled(false)
+                    .build(&app_handle)
+                    .map_err(|e| e.to_string())?;
+                window_list_submenu
+                    .append(&placeholder)
+                    .map_err(|e| e.to_string())?;
+            } else {
+                for (index, (window_label, title)) in windows_for_menu.iter().enumerate() {
+                    let item_id = format!("window_{index}");
+
+                    let menu_item = MenuItemBuilder::with_id(&item_id, title)
+                        .build(&app_handle)
+                        .map_err(|e| e.to_string())?;
+
+                    window_list_submenu
+                        .append(&menu_item)
+                        .map_err(|e| e.to_string())?;
+
+                    mapping.insert(item_id, window_label.clone());
+                }
+            }
+
+            Ok(mapping)
+        })();
+
+        let _ = tx.send(result);
+    })
+    .map_err(|e| e.to_string())?;
+
+    let mapping = rx.recv().map_err(|e| e.to_string())??;
+
+    {
+        let mut guard = state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock menu state".to_string())?;
+        guard.window_mapping = mapping;
     }
 
     Ok(())
@@ -446,7 +522,7 @@ fn reattach_document(
 #[tauri::command]
 fn get_detached_windows(
     state: State<ManagedDocumentRegistry>,
-) -> Result<Vec<(String, String)>, String> {
+) -> Result<Vec<(String, String, String)>, String> {
     let registry = state
         .0
         .lock()
@@ -486,6 +562,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             update_menu_state,
             update_recent_files_menu,
+            update_window_list_menu,
             is_menu_ready,
             set_edit_menu_visible,
             create_document,
@@ -597,11 +674,13 @@ pub fn run() {
                     file_save_as: file_save_as.clone(),
                     toggle_mode: toggle_mode.clone(),
                     recent_files: recent_files_submenu.clone(),
+                    window_list: window_list_submenu.clone(),
                     file_menu: file_submenu.clone(),
                     edit_menu: edit_submenu.clone(),
                     window_menu: window_submenu.clone(),
                 });
                 guard.recent_mapping.clear();
+                guard.window_mapping.clear();
             }
 
             // Handle menu events and emit to frontend
@@ -636,6 +715,20 @@ pub fn run() {
                             .and_then(|state| state.recent_mapping.get(menu_id).cloned());
                         if let Some(path) = path {
                             let _ = window.emit("menu://recent_file_selected", path);
+                        }
+                    }
+                    _ if menu_id.starts_with("window_") => {
+                        let window_label = app
+                            .state::<ManagedMenuState>()
+                            .0
+                            .lock()
+                            .ok()
+                            .and_then(|state| state.window_mapping.get(menu_id).cloned());
+                        if let Some(label) = window_label {
+                            // Focus the detached window
+                            if let Some(target_window) = app.get_webview_window(&label) {
+                                let _ = target_window.set_focus();
+                            }
                         }
                     }
                     _ => {}
