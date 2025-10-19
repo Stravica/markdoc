@@ -20,16 +20,6 @@ pub struct Document {
 }
 
 impl Document {
-    pub fn new(id: DocumentId) -> Self {
-        Self {
-            id,
-            content: String::new(),
-            file_path: None,
-            has_unsaved_changes: false,
-            last_saved_at: None,
-        }
-    }
-
     pub fn with_content(id: DocumentId, content: String, file_path: Option<String>) -> Self {
         Self {
             id,
@@ -113,13 +103,6 @@ impl DocumentRegistry {
         self.documents.get(id).map(|entry| &entry.document)
     }
 
-    /// Get a mutable document by ID
-    pub fn get_document_mut(&mut self, id: &DocumentId) -> Option<&mut Document> {
-        self.documents
-            .get_mut(id)
-            .map(|entry| &mut entry.document)
-    }
-
     /// Update document content
     pub fn update_document(&mut self, id: &DocumentId, content: String) -> Result<(), String> {
         let entry = self
@@ -172,15 +155,6 @@ impl DocumentRegistry {
         self.active_tab_index
             .and_then(|idx| self.tab_order.get(idx))
             .cloned()
-    }
-
-    /// Set active tab by index
-    pub fn set_active_tab(&mut self, index: usize) -> Result<(), String> {
-        if index >= self.tab_order.len() {
-            return Err("Tab index out of bounds".to_string());
-        }
-        self.active_tab_index = Some(index);
-        Ok(())
     }
 
     /// Set active tab by document ID
@@ -338,11 +312,6 @@ impl DocumentRegistry {
         }
 
         Ok(())
-    }
-
-    /// Get document location
-    pub fn get_document_location(&self, id: &DocumentId) -> Option<&DocumentLocation> {
-        self.documents.get(id).map(|entry| &entry.location)
     }
 
     /// Get all detached window labels

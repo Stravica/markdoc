@@ -17,7 +17,6 @@ struct MenuHandles {
     file_menu: Submenu<Wry>,
     edit_menu: Submenu<Wry>,
     window_menu: Submenu<Wry>,
-    window_list_submenu: Submenu<Wry>,
 }
 
 #[derive(Default)]
@@ -583,7 +582,6 @@ pub fn run() {
                     file_menu: file_submenu.clone(),
                     edit_menu: edit_submenu.clone(),
                     window_menu: window_submenu.clone(),
-                    window_list_submenu: window_list_submenu.clone(),
                 });
                 guard.recent_mapping.clear();
             }
