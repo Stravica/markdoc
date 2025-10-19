@@ -28,7 +28,8 @@ function App() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [activeDocumentId, setActiveDocumentId] = useState<DocumentId | null>(null);
 
-  const [editMode, setEditMode] = useState(false);
+  // Track edit mode per document
+  const [editModes, setEditModes] = useState<Record<DocumentId, boolean>>({});
   const [recentFiles, setRecentFiles] = useState<string[]>([]);
   const [menuReady, setMenuReady] = useState(false);
   const [windowPrefs, setWindowPrefs] = useState<WindowPreferences>({
@@ -55,6 +56,9 @@ function App() {
   // Get active document
   const activeDocument = documents.find(doc => doc.id === activeDocumentId) || null;
   const isDocumentOpen = activeDocument !== null;
+
+  // Get edit mode for active document (default to false)
+  const editMode = activeDocumentId ? (editModes[activeDocumentId] ?? false) : false;
 
   // Convert documents to TabInfo for TabBar
   const tabs: TabInfo[] = documents.map(doc => ({
@@ -424,9 +428,9 @@ function App() {
         filePath: null,
       });
       console.log('[NEW] Created document:', docId);
-      // Set as active and switch to edit mode
+      // Set as active and switch to edit mode for this new document
       await invoke('set_active_document', { docId: docId });
-      setEditMode(true);
+      setEditModes(prev => ({ ...prev, [docId]: true }));
     } catch (error) {
       console.error('Error creating new document:', error);
       console.error('Failed to create new document');
@@ -484,6 +488,8 @@ function App() {
           setDocuments(prev => prev.map(doc =>
             doc.id === activeDocument.id ? updatedDoc : doc
           ));
+          // Set edit mode to false for loaded files
+          setEditModes(prev => ({ ...prev, [activeDocument.id]: false }));
         } else {
           // Create new document with file content
           console.log('[OPEN] Creating new tab for file');
@@ -494,9 +500,10 @@ function App() {
 
           // Set as active
           await invoke('set_active_document', { docId: docId });
+          // Set edit mode to false for newly opened files
+          setEditModes(prev => ({ ...prev, [docId]: false }));
         }
 
-        setEditMode(false);
         addToRecentFiles(target);
       }
     } catch (error) {
@@ -602,10 +609,14 @@ function App() {
     }
   }, [activeDocumentId]);
 
-  // Handle toggle mode
+  // Handle toggle mode for active document
   const handleToggleMode = useCallback(() => {
-    setEditMode((prev) => !prev);
-  }, []);
+    if (!activeDocumentId) return;
+    setEditModes(prev => ({
+      ...prev,
+      [activeDocumentId]: !prev[activeDocumentId]
+    }));
+  }, [activeDocumentId]);
 
   // Tab handlers
   const handleTabClick = useCallback(async (tabId: DocumentId) => {
