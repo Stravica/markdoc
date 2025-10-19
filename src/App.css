@@ -567,7 +567,9 @@ body {
   display: flex;
   align-items: center;
   height: 100%;
-  min-width: 100%;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .tab {
@@ -690,6 +692,33 @@ body {
   .tab-close:hover {
     background-color: rgba(255, 255, 255, 0.15);
   }
+}
+
+/* Tab bar actions (NEW/OPEN buttons on the right) */
+.tab-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+
+.tab-bar-actions .toolbar-button {
+  gap: 6px;
+  width: auto;
+  padding: 0 10px;
+  height: 28px;
+}
+
+.tab-bar-actions .toolbar-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.toolbar-button-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 /* Tab toolbar styling - secondary to global toolbar */

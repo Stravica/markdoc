@@ -6,7 +6,6 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { Viewer } from './components/Viewer';
 import { Editor } from './components/Editor';
-import { Toolbar } from './components/Toolbar';
 import { PerTabToolbar } from './components/PerTabToolbar';
 import { Footer } from './components/Footer';
 import { TabBar } from './components/TabBar';
@@ -776,10 +775,6 @@ function App() {
       <div style={{ background: '#fffacd', padding: '4px 8px', fontSize: '11px', fontFamily: 'monospace' }}>
         DEBUG: {documents.length} docs | Active: {activeDocumentId || 'none'} | Initialized: {initializedRef.current ? 'yes' : 'no'}
       </div>
-      <Toolbar
-        onNew={handleNew}
-        onOpen={handleOpen}
-      />
       {documents.length > 0 && (
         <TabBar
           tabs={tabs}
@@ -788,6 +783,8 @@ function App() {
           onTabClose={handleTabClose}
           onTabReorder={handleTabReorder}
           onTabDetach={handleTabDetach}
+          onNew={handleNew}
+          onOpen={handleOpen}
         />
       )}
       {activeDocument && (
