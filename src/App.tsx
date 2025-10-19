@@ -775,7 +775,7 @@ function App() {
       <div style={{ background: '#fffacd', padding: '4px 8px', fontSize: '11px', fontFamily: 'monospace' }}>
         DEBUG: {documents.length} docs | Active: {activeDocumentId || 'none'} | Initialized: {initializedRef.current ? 'yes' : 'no'}
       </div>
-      <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible' }}>
+      <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible', zIndex: 10000 }}>
         {documents.length > 0 && (
           <TabBar
             tabs={tabs}
