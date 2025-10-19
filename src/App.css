@@ -552,7 +552,7 @@ body {
   border-bottom: 1px solid #d0d0d0;
   user-select: none;
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: visible;
   flex-shrink: 0;
 }
 
@@ -698,7 +698,7 @@ body {
 .tab-bar-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   padding: 0 8px;
   flex-shrink: 0;
 }
