@@ -544,23 +544,33 @@ body {
 }
 
 /* Tab bar styling */
-.tab-bar {
+.tab-bar-wrapper {
   display: flex;
   align-items: center;
   height: 36px;
   background-color: #e8e8e8;
   border-bottom: 1px solid #d0d0d0;
   user-select: none;
-  overflow-x: auto;
-  overflow-y: visible;
   flex-shrink: 0;
+  overflow: visible;
+  position: relative;
 }
 
 @media (prefers-color-scheme: dark) {
-  .tab-bar {
+  .tab-bar-wrapper {
     background-color: #252525;
     border-bottom-color: #404040;
   }
+}
+
+.tab-bar {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: visible;
 }
 
 .tab-list {
@@ -569,7 +579,6 @@ body {
   height: 100%;
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
 }
 
 .tab {
@@ -701,6 +710,8 @@ body {
   gap: 2px;
   padding: 0 8px;
   flex-shrink: 0;
+  overflow: visible;
+  position: relative;
 }
 
 .tab-bar-actions .toolbar-button {
