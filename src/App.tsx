@@ -364,6 +364,14 @@ function App() {
           activeDocument.content === '' &&
           !activeDocument.has_unsaved_changes;
 
+        // Get file's actual last modified time
+        let fileModifiedTime = Date.now();
+        try {
+          fileModifiedTime = await invoke<number>('get_file_modified_time', { filePath: target });
+        } catch (error) {
+          console.warn('Failed to get file modified time, using current time:', error);
+        }
+
         if (isActiveTabUninitialised && activeDocument) {
           // Reuse the existing uninitialised tab
           console.log('[OPEN] Reusing uninitialised tab:', activeDocument.id);
@@ -377,7 +385,7 @@ function App() {
           });
           await invoke('mark_document_saved', {
             docId: activeDocument.id,
-            timestamp: Date.now(),
+            timestamp: fileModifiedTime,
           });
 
           // Fetch and update state immediately instead of waiting for events
@@ -393,6 +401,12 @@ function App() {
           const docId = await invoke<string>('create_document', {
             content,
             filePath: target,
+          });
+
+          // Mark with file's actual modified time
+          await invoke('mark_document_saved', {
+            docId: docId,
+            timestamp: fileModifiedTime,
           });
 
           // Set as active
@@ -666,10 +680,6 @@ function App() {
 
   return (
     <div className="h-screen w-screen" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      {/* Debug info */}
-      <div style={{ background: '#fffacd', padding: '4px 8px', fontSize: '11px', fontFamily: 'monospace' }}>
-        DEBUG: {documents.length} docs | Active: {activeDocumentId || 'none'} | Initialized: {initializedRef.current ? 'yes' : 'no'}
-      </div>
       <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible', zIndex: 10000 }}>
         {documents.length > 0 && (
           <TabBar

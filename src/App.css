@@ -478,6 +478,27 @@ body {
   transform: translateX(0);
 }
 
+/* Tooltip positioned above element */
+.tooltip-above {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.tooltip-above::after {
+  bottom: auto;
+  top: 100%;
+  border-bottom-color: transparent;
+  border-top-color: rgba(0, 0, 0, 0.92);
+}
+
+.tooltip-above.tooltip-left::after {
+  top: 100%;
+}
+
+.tooltip-above.tooltip-right::after {
+  top: 100%;
+}
+
 @media (prefers-color-scheme: dark) {
   .tooltip {
     background-color: rgba(50, 50, 50, 0.95);
@@ -486,6 +507,11 @@ body {
 
   .tooltip::after {
     border-bottom-color: rgba(50, 50, 50, 0.95);
+  }
+
+  .tooltip-above::after {
+    border-bottom-color: transparent;
+    border-top-color: rgba(50, 50, 50, 0.95);
   }
 }
 
@@ -511,6 +537,9 @@ body {
   font-size: 11px;
   color: #666;
   flex-shrink: 0;
+  overflow: visible;
+  position: relative;
+  z-index: 10;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -579,6 +608,7 @@ body {
   height: 100%;
   flex: 1;
   min-width: 0;
+  justify-content: flex-end;
 }
 
 .tab {

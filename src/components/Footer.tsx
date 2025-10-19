@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Tooltip } from './Tooltip';
 
 interface FooterProps {
   content: string;
@@ -60,6 +61,20 @@ export function Footer({ content, lastSavedAt, isDocumentOpen }: FooterProps) {
     });
   };
 
+  const formatFullDateTime = (date: Date | null) => {
+    if (!date) return 'Never saved';
+
+    return date.toLocaleString(undefined, {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  };
+
   if (!isDocumentOpen) {
     return null;
   }
@@ -67,7 +82,9 @@ export function Footer({ content, lastSavedAt, isDocumentOpen }: FooterProps) {
   return (
     <div className="footer">
       <div className="footer-left">
-        <span className="footer-item">Saved: {formatLastSaved(lastSavedAt)}</span>
+        <Tooltip content={formatFullDateTime(lastSavedAt)}>
+          <span className="footer-item">Saved: {formatLastSaved(lastSavedAt)}</span>
+        </Tooltip>
       </div>
       <div className="footer-right">
         <span className="footer-item">{stats.lines} {stats.lines === 1 ? 'line' : 'lines'}</span>

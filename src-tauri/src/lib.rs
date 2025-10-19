@@ -1,7 +1,7 @@
 mod document;
 
 use document::{broadcast_document_update, broadcast_registry_state, Document, DocumentId, ManagedDocumentRegistry, WindowLabel};
-use std::{collections::HashMap, path::Path, sync::Mutex};
+use std::{collections::HashMap, fs, path::Path, sync::Mutex, time::UNIX_EPOCH};
 use tauri::{
     menu::{MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder},
     AppHandle, Emitter, Manager, State, Wry,
@@ -455,6 +455,23 @@ fn get_detached_windows(
     Ok(registry.get_detached_windows())
 }
 
+#[tauri::command]
+fn get_file_modified_time(file_path: String) -> Result<i64, String> {
+    let metadata = fs::metadata(&file_path)
+        .map_err(|e| format!("Failed to read file metadata: {}", e))?;
+
+    let modified_time = metadata
+        .modified()
+        .map_err(|e| format!("Failed to get modified time: {}", e))?;
+
+    let duration = modified_time
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| format!("Failed to convert time: {}", e))?;
+
+    // Return as milliseconds (i64) to match JavaScript Date.now()
+    Ok(duration.as_millis() as i64)
+}
+
 // ==================== END DOCUMENT MANAGEMENT COMMANDS ====================
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -483,7 +500,8 @@ pub fn run() {
             reorder_tabs,
             detach_document,
             reattach_document,
-            get_detached_windows
+            get_detached_windows,
+            get_file_modified_time
         ])
         .setup(|app| {
             // MENU ITEMS
