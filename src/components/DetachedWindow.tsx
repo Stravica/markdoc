@@ -12,7 +12,7 @@ import { useTheme } from '../hooks/useTheme';
 import { useWindowResize } from '../hooks/useWindowResize';
 import { Document, DocumentUpdate } from '../types';
 
-const DETACHED_WINDOW_PREFS_KEY = 'markdown-viewer-detached-window-prefs';
+const DETACHED_WINDOW_PREFS_KEY = 'markdoc-detached-window-prefs';
 
 export default function DetachedWindow() {
   const [document, setDocument] = useState<Document | null>(null);

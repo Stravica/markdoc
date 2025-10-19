@@ -1,5 +1,5 @@
 {
-  "name": "--rc",
+  "name": "markdoc",
   "private": true,
   "version": "0.1.0",
   "type": "module",

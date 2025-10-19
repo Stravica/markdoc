@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MarkdownViewer",
+  "productName": "MarkDoc",
   "version": "0.1.0",
-  "identifier": "com.markdownviewer.mdviewer",
+  "identifier": "com.stravica.markdoc",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Markdown Viewer",
+        "title": "MarkDoc",
         "width": 1200,
         "height": 800,
         "minWidth": 600,

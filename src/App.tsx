@@ -15,9 +15,9 @@ import { Document, DocumentId, TabInfo, RegistryState, DocumentUpdate } from './
 import { createDetachedWindow } from './utils/windowManager';
 import './App.css';
 
-const RECENT_FILES_KEY = 'markdown-viewer-recent-files';
+const RECENT_FILES_KEY = 'markdoc-recent-files';
 const MAX_RECENT_FILES = 10;
-const WINDOW_PREFS_KEY = 'markdown-viewer-window-prefs';
+const WINDOW_PREFS_KEY = 'markdoc-window-prefs';
 
 function App() {
   // Multi-document state
@@ -179,8 +179,8 @@ function App() {
       : '';
 
     const title = fileName
-      ? `${fileName} - Markdown Viewer`
-      : 'Markdown Viewer';
+      ? `${fileName} - MarkDoc`
+      : 'MarkDoc';
 
     window.setTitle(title);
   }, [activeDocument?.file_path]);
