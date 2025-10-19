@@ -46,6 +46,22 @@
             "fs:allow-read-text-file",
             "fs:allow-write-text-file"
           ]
+        },
+        {
+          "identifier": "detached-capability",
+          "description": "Capability for detached document windows",
+          "windows": ["detached_*"],
+          "permissions": [
+            "core:default",
+            "core:event:allow-listen",
+            "core:event:allow-emit",
+            "core:window:allow-set-title",
+            "core:window:allow-set-size",
+            "core:window:allow-inner-size",
+            "core:window:allow-is-maximized",
+            "dialog:allow-save",
+            "fs:allow-write-text-file"
+          ]
         }
       ]
     }

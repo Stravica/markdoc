@@ -420,15 +420,26 @@ fn reattach_document(
     state: State<ManagedDocumentRegistry>,
     doc_id: String,
 ) -> Result<(), String> {
-    let mut registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
+    let window_label = {
+        let mut registry = state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock document registry".to_string())?;
 
-    registry.reattach_document(&doc_id)?;
+        let window_label = registry.reattach_document(&doc_id)?;
 
-    // Broadcast updated state
-    broadcast_registry_state(&app, &registry);
+        // Broadcast updated state
+        broadcast_registry_state(&app, &registry);
+
+        window_label
+    };
+
+    // Close the detached window if one was returned
+    if let Some(label) = window_label {
+        if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.close();
+        }
+    }
 
     Ok(())
 }

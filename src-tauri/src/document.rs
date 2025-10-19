@@ -287,15 +287,16 @@ impl DocumentRegistry {
         Ok(())
     }
 
-    /// Reattach document to main window
-    pub fn reattach_document(&mut self, id: &DocumentId) -> Result<(), String> {
+    /// Reattach document to main window, returning the window label of the detached window
+    pub fn reattach_document(&mut self, id: &DocumentId) -> Result<Option<WindowLabel>, String> {
         let entry = self
             .documents
             .get_mut(id)
             .ok_or_else(|| format!("Document {} not found", id))?;
 
         // Only reattach if currently detached
-        if matches!(entry.location, DocumentLocation::DetachedWindow { .. }) {
+        if let DocumentLocation::DetachedWindow { window_label } = &entry.location {
+            let window_label = window_label.clone();
             let tab_index = self.tab_order.len();
             self.tab_order.push(id.clone());
             entry.location = DocumentLocation::MainWindow { tab_index };
@@ -303,7 +304,7 @@ impl DocumentRegistry {
             // Make it active
             self.active_tab_index = Some(tab_index);
 
-            Ok(())
+            Ok(Some(window_label))
         } else {
             Err("Document is already in main window".to_string())
         }

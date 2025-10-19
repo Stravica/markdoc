@@ -7,17 +7,34 @@ import { save } from '@tauri-apps/plugin-dialog';
 import { Viewer } from './Viewer';
 import { Editor } from './Editor';
 import { Footer } from './Footer';
+import { Tooltip } from './Tooltip';
 import { useTheme } from '../hooks/useTheme';
+import { useWindowResize } from '../hooks/useWindowResize';
 import { Document, DocumentUpdate } from '../types';
+
+const DETACHED_WINDOW_PREFS_KEY = 'markdown-viewer-detached-window-prefs';
 
 export default function DetachedWindow() {
   const [document, setDocument] = useState<Document | null>(null);
-  const [editMode, setEditMode] = useState(false);
-  const [autosize, setAutosize] = useState(false);
   const theme = useTheme();
 
-  // Parse document ID from URL
-  const docId = new URLSearchParams(window.location.search).get('docId');
+  // Parse document ID, edit mode, and autosize from URL
+  const urlParams = new URLSearchParams(window.location.search);
+  const docId = urlParams.get('docId');
+  const initialEditMode = urlParams.get('editMode') === 'true';
+  const initialAutosize = urlParams.get('autosize') === 'true';
+
+  const [editMode, setEditMode] = useState(initialEditMode);
+
+  // Use the window resize hook
+  // Note: inheritAutosize=true ensures detached windows always use the autosize preference
+  // from the main window (via URL) rather than loading from localStorage
+  const { windowPrefs, handleToggleAutosize } = useWindowResize(
+    editMode,
+    DETACHED_WINDOW_PREFS_KEY,
+    initialAutosize,
+    true  // inheritAutosize
+  );
 
   // Load document on mount
   useEffect(() => {
@@ -144,19 +161,13 @@ export default function DetachedWindow() {
     setEditMode(prev => !prev);
   }, []);
 
-  // Handle toggle autosize
-  const handleToggleAutosize = useCallback(() => {
-    setAutosize(prev => !prev);
-  }, []);
-
   // Handle re-attach to main window
   const handleReattach = useCallback(async () => {
     if (!docId) return;
 
     try {
+      // Backend will close this window after reattaching
       await invoke('reattach_document', { docId: docId });
-      // Close this window
-      await getCurrentWindow().close();
     } catch (error) {
       console.error('Error reattaching document:', error);
     }
@@ -170,134 +181,102 @@ export default function DetachedWindow() {
     );
   }
 
-  const fileName = document.file_path
-    ? (document.file_path.split('/').pop() || document.file_path.split('\\').pop() || 'Untitled')
-    : 'Untitled';
+  const hasUnsavedChanges = document.has_unsaved_changes;
+  const saveDisabled = !hasUnsavedChanges;
 
   return (
     <div className="h-screen w-screen overflow-hidden" style={{ display: 'flex', flexDirection: 'column' }}>
-      {/* Lean toolbar for detached window */}
-      <div className="detached-toolbar">
-        <div className="detached-toolbar-left">
-          <button
-            onClick={handleReattach}
-            className="toolbar-button"
-            title="Merge back to main window"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-            </svg>
-            <span>Merge to Main</span>
-          </button>
-          <span className="detached-file-name">
-            {fileName}
-            {document.has_unsaved_changes && <span className="dirty-indicator"> •</span>}
-          </span>
+      {/* Toolbar for detached window - matches PerTabToolbar style */}
+      <div className="tab-toolbar">
+        <div className="toolbar-left">
+          <div className="toolbar-group">
+            <Tooltip content="Merge to Main Window">
+              <button
+                className="toolbar-button"
+                onClick={handleReattach}
+                aria-label="Merge back to main window"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+              </button>
+            </Tooltip>
+            <div className="toolbar-separator" />
+            <Tooltip content="Save (Cmd+S)">
+              <button
+                className="toolbar-button"
+                onClick={handleSave}
+                disabled={saveDisabled}
+                aria-label="Save file"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                  <polyline points="17 21 17 13 7 13 7 21" />
+                  <polyline points="7 3 7 8 15 8" />
+                </svg>
+              </button>
+            </Tooltip>
+            <Tooltip content="Save As (Cmd+Shift+S)">
+              <button
+                className="toolbar-button"
+                onClick={handleSaveAs}
+                aria-label="Save file as"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                  <polyline points="17 21 17 13 7 13 7 21" />
+                  <polyline points="7 3 7 8 15 8" />
+                  <line x1="12" y1="11" x2="12" y2="17" />
+                  <polyline points="9 14 12 11 15 14" />
+                </svg>
+              </button>
+            </Tooltip>
+          </div>
         </div>
-        <div className="detached-toolbar-right">
-          <button
-            onClick={handleSave}
-            className="toolbar-button"
-            disabled={!document.has_unsaved_changes}
-            title="Save (Cmd+S / Ctrl+S)"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-              <polyline points="17 21 17 13 7 13 7 21" />
-              <polyline points="7 3 7 8 15 8" />
-            </svg>
-            <span>SAVE</span>
-          </button>
-          <button
-            onClick={handleSaveAs}
-            className="toolbar-button"
-            title="Save As... (Cmd+Shift+S / Ctrl+Shift+S)"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-              <polyline points="17 21 17 13 7 13 7 21" />
-              <polyline points="7 3 7 8 15 8" />
-              <line x1="12" y1="11" x2="12" y2="17" />
-              <polyline points="9 14 12 17 15 14" />
-            </svg>
-            <span>SAVE AS</span>
-          </button>
-          <div className="toolbar-divider" />
-          <button
-            onClick={handleToggleAutosize}
-            className={`toolbar-button ${autosize ? 'active' : ''}`}
-            title="Toggle auto-size window"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
-            </svg>
-            <span>AUTO</span>
-          </button>
-          <button
-            onClick={handleToggleMode}
-            className={`toolbar-button ${editMode ? 'active' : ''}`}
-            title="Toggle Edit/View Mode (Cmd+E / Ctrl+E)"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              {editMode ? (
-                <>
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                  <circle cx="12" cy="12" r="3" />
-                </>
-              ) : (
-                <>
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                </>
-              )}
-            </svg>
-            <span>{editMode ? 'VIEW' : 'EDIT'}</span>
-          </button>
+        <div className="toolbar-center">
+          {editMode && hasUnsavedChanges && (
+            <Tooltip content="Unsaved changes">
+              <div className="dirty-indicator">
+                <svg width="6" height="6" viewBox="0 0 6 6">
+                  <circle cx="3" cy="3" r="3" fill="currentColor" />
+                </svg>
+              </div>
+            </Tooltip>
+          )}
+        </div>
+        <div className="toolbar-right">
+          <div className="toolbar-group">
+            <Tooltip content={windowPrefs.autosize ? 'Auto-resize ON' : 'Auto-resize OFF'}>
+              <button
+                className={`toolbar-button ${windowPrefs.autosize ? 'toolbar-button-active' : ''}`}
+                onClick={handleToggleAutosize}
+                aria-label="Toggle auto-resize"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+                </svg>
+              </button>
+            </Tooltip>
+            <Tooltip content={editMode ? 'View Mode (Cmd+E)' : 'Edit Mode (Cmd+E)'}>
+              <button
+                className="toolbar-button"
+                onClick={handleToggleMode}
+                aria-label={editMode ? 'Switch to View Mode' : 'Switch to Edit Mode'}
+              >
+                {editMode ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                  </svg>
+                )}
+              </button>
+            </Tooltip>
+          </div>
         </div>
       </div>
 

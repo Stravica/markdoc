@@ -7,16 +7,23 @@ import { DocumentId } from '../types';
 export async function createDetachedWindow(
   docId: DocumentId,
   title: string,
-  position: { x: number; y: number }
+  position: { x: number; y: number },
+  editMode: boolean = false,
+  size?: { width: number; height: number },
+  autosize: boolean = false
 ): Promise<WebviewWindow> {
   const windowLabel = `detached_${docId}`;
 
-  // Create the WebviewWindow
+  // Use provided size or default to 1000x800
+  const windowWidth = size?.width ?? 1000;
+  const windowHeight = size?.height ?? 800;
+
+  // Create the WebviewWindow with editMode and autosize in query params
   const window = new WebviewWindow(windowLabel, {
-    url: `/detached.html?docId=${docId}`,
+    url: `/detached.html?docId=${docId}&editMode=${editMode}&autosize=${autosize}`,
     title: title || 'Untitled',
-    width: 1000,
-    height: 800,
+    width: windowWidth,
+    height: windowHeight,
     x: position.x,
     y: position.y,
     decorations: true,

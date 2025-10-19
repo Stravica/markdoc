@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
-import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { Viewer } from './components/Viewer';
@@ -10,17 +10,14 @@ import { PerTabToolbar } from './components/PerTabToolbar';
 import { Footer } from './components/Footer';
 import { TabBar } from './components/TabBar';
 import { useTheme } from './hooks/useTheme';
-import { WindowPreferences, WindowSize, Document, DocumentId, TabInfo, RegistryState, DocumentUpdate } from './types';
+import { useWindowResize } from './hooks/useWindowResize';
+import { Document, DocumentId, TabInfo, RegistryState, DocumentUpdate } from './types';
 import { createDetachedWindow } from './utils/windowManager';
 import './App.css';
 
 const RECENT_FILES_KEY = 'markdown-viewer-recent-files';
 const MAX_RECENT_FILES = 10;
 const WINDOW_PREFS_KEY = 'markdown-viewer-window-prefs';
-
-// Default window sizes
-const DEFAULT_VIEWER_SIZE: WindowSize = { width: 850, height: 1100 };
-const DEFAULT_EDITOR_SIZE: WindowSize = { width: 1400, height: 900 };
 
 function App() {
   // Multi-document state
@@ -31,15 +28,9 @@ function App() {
   const [editModes, setEditModes] = useState<Record<DocumentId, boolean>>({});
   const [recentFiles, setRecentFiles] = useState<string[]>([]);
   const [menuReady, setMenuReady] = useState(false);
-  const [windowPrefs, setWindowPrefs] = useState<WindowPreferences>({
-    autosize: true,
-    viewerSize: null,
-    editorSize: null,
-  });
   const pendingMenuStateRef = useRef<{ documentOpen: boolean; hasUnsavedChanges: boolean } | null>(
     null,
   );
-  const resizeTimeoutRef = useRef<number | null>(null);
   const initializedRef = useRef(false);
   const theme = useTheme();
   const handlersRef = useRef({
@@ -58,6 +49,9 @@ function App() {
 
   // Get edit mode for active document (default to false)
   const editMode = activeDocumentId ? (editModes[activeDocumentId] ?? false) : false;
+
+  // Use the window resize hook
+  const { windowPrefs, handleToggleAutosize } = useWindowResize(editMode, WINDOW_PREFS_KEY);
 
   // Convert documents to TabInfo for TabBar
   const tabs: TabInfo[] = documents.map(doc => ({
@@ -176,23 +170,6 @@ function App() {
   useEffect(() => {
     localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(recentFiles));
   }, [recentFiles]);
-
-  // Load window preferences from localStorage on mount
-  useEffect(() => {
-    const stored = localStorage.getItem(WINDOW_PREFS_KEY);
-    if (stored) {
-      try {
-        setWindowPrefs(JSON.parse(stored));
-      } catch (e) {
-        console.error('Failed to parse window preferences:', e);
-      }
-    }
-  }, []);
-
-  // Save window preferences to localStorage when they change
-  useEffect(() => {
-    localStorage.setItem(WINDOW_PREFS_KEY, JSON.stringify(windowPrefs));
-  }, [windowPrefs]);
 
   // Update window title when active document changes
   useEffect(() => {
@@ -331,104 +308,6 @@ function App() {
       return [filePath, ...filtered].slice(0, MAX_RECENT_FILES);
     });
   }, []);
-
-  // Apply window size
-  const applyWindowSize = useCallback(async (size: WindowSize) => {
-    try {
-      const window = getCurrentWindow();
-      const logicalSize = new LogicalSize(size.width, size.height);
-      await window.setSize(logicalSize);
-      console.log(`Window resized to ${size.width}x${size.height}`);
-    } catch (error) {
-      console.error('Error setting window size:', error);
-    }
-  }, []);
-
-  // Toggle autosize
-  const handleToggleAutosize = useCallback(() => {
-    setWindowPrefs((prev: WindowPreferences) => ({
-      ...prev,
-      autosize: !prev.autosize,
-    }));
-  }, []);
-
-  // Apply window size when switching modes (if autosize is enabled)
-  useEffect(() => {
-    const resizeWindow = async () => {
-      const tauriWindow = getCurrentWindow();
-
-      // Don't auto-resize if window is maximized
-      const isMaximized = await tauriWindow.isMaximized();
-      if (isMaximized) {
-        console.log('[Resize] Skipping auto-resize - window is maximized');
-        return;
-      }
-
-      // Get current size to preserve height
-      const currentSize = await tauriWindow.innerSize();
-      const currentHeight = currentSize.height;
-
-      if (windowPrefs.autosize) {
-        // Only change width, keep current height
-        const targetWidth = editMode ? DEFAULT_EDITOR_SIZE.width : DEFAULT_VIEWER_SIZE.width;
-        await applyWindowSize({ width: targetWidth, height: currentHeight });
-      } else {
-        // When autosize is off, apply saved size for this mode
-        const savedSize = editMode ? windowPrefs.editorSize : windowPrefs.viewerSize;
-        if (savedSize) {
-          // Use saved width, keep current height
-          await applyWindowSize({ width: savedSize.width, height: currentHeight });
-        } else {
-          // First time in this mode without autosize, use default width with current height
-          const defaultWidth = editMode ? DEFAULT_EDITOR_SIZE.width : DEFAULT_VIEWER_SIZE.width;
-          await applyWindowSize({ width: defaultWidth, height: currentHeight });
-        }
-      }
-    };
-
-    void resizeWindow();
-  }, [editMode, windowPrefs.autosize, windowPrefs.editorSize, windowPrefs.viewerSize, applyWindowSize]);
-
-  // Track window resize events when autosize is off
-  useEffect(() => {
-    if (windowPrefs.autosize) {
-      return; // Don't track resizes when autosize is on
-    }
-
-    const handleResize = async () => {
-      // Debounce the resize event
-      if (resizeTimeoutRef.current !== null) {
-        clearTimeout(resizeTimeoutRef.current);
-      }
-
-      resizeTimeoutRef.current = setTimeout(async () => {
-        try {
-          const tauriWindow = getCurrentWindow();
-          const size = await tauriWindow.innerSize();
-
-          // Save the current size for the current mode
-          setWindowPrefs((prev: WindowPreferences) => ({
-            ...prev,
-            ...(editMode
-              ? { editorSize: { width: size.width, height: size.height } }
-              : { viewerSize: { width: size.width, height: size.height } }),
-          }));
-        } catch (error) {
-          console.error('Error tracking window size:', error);
-        }
-      }, 500) as unknown as number; // 500ms debounce
-    };
-
-    const tauriWindow = getCurrentWindow();
-    const unlisten = tauriWindow.onResized(handleResize);
-
-    return () => {
-      if (resizeTimeoutRef.current !== null) {
-        clearTimeout(resizeTimeoutRef.current);
-      }
-      void unlisten.then((fn) => fn());
-    };
-  }, [windowPrefs.autosize, editMode]);
 
   const confirmUnsavedChanges = useCallback(() => {
     if (activeDocument?.has_unsaved_changes) {
@@ -670,6 +549,11 @@ function App() {
 
   const handleTabDetach = useCallback(async (tabId: DocumentId, x: number, y: number) => {
     try {
+      // IMPORTANT: Capture window size FIRST, before any backend calls that might trigger state changes
+      const currentWindow = getCurrentWindow();
+      const windowSize = await currentWindow.innerSize();
+      console.log(`[Detach] Captured window size BEFORE detach: ${windowSize.width}x${windowSize.height}`);
+
       // Find the document to get its title
       const doc = documents.find(d => d.id === tabId);
       if (!doc) {
@@ -681,6 +565,10 @@ function App() {
         ? (doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled')
         : 'Untitled';
 
+      // Get the edit mode for this tab
+      const tabEditMode = editModes[tabId] ?? false;
+      console.log(`[Detach] Tab ${tabId} is in ${tabEditMode ? 'EDIT' : 'VIEW'} mode`);
+
       // Generate unique window label
       const windowLabel = `detached_${tabId}`;
 
@@ -690,15 +578,22 @@ function App() {
         windowLabel: windowLabel,
       });
 
-      // Create the detached window
-      await createDetachedWindow(tabId, title, { x, y });
+      // Create the detached window with edit mode state, captured dimensions, and autosize preference
+      await createDetachedWindow(
+        tabId,
+        title,
+        { x, y },
+        tabEditMode,
+        { width: windowSize.width, height: windowSize.height },
+        windowPrefs.autosize
+      );
 
       console.log('Tab detached successfully:', tabId);
     } catch (error) {
       console.error('Error detaching tab:', error);
       console.error('Failed to detach tab:', error);
     }
-  }, [documents]);
+  }, [documents, editModes, windowPrefs.autosize]);
 
   // Listen for menu events
   useEffect(() => {

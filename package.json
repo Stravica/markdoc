@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "cargo:clean": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo clean'",
+    "cargo:check": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo check'",
+    "cargo:build": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo build'"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.19.0",
