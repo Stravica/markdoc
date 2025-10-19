@@ -1,0 +1,108 @@
+import { Tooltip } from './Tooltip';
+import { Document } from '../types';
+
+interface PerTabToolbarProps {
+  document: Document;
+  editMode: boolean;
+  autosize: boolean;
+  onSave: () => void;
+  onSaveAs: () => void;
+  onToggleMode: () => void;
+  onToggleAutosize: () => void;
+}
+
+export function PerTabToolbar({
+  document,
+  editMode,
+  autosize,
+  onSave,
+  onSaveAs,
+  onToggleMode,
+  onToggleAutosize,
+}: PerTabToolbarProps) {
+  const hasUnsavedChanges = document.has_unsaved_changes;
+  const saveDisabled = !hasUnsavedChanges;
+
+  return (
+    <div className="tab-toolbar">
+      <div className="toolbar-left">
+        <div className="toolbar-group">
+          <Tooltip content="Save (Cmd+S)">
+            <button
+              className="toolbar-button"
+              onClick={onSave}
+              disabled={saveDisabled}
+              aria-label="Save file"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
+            </button>
+          </Tooltip>
+          <Tooltip content="Save As (Cmd+Shift+S)">
+            <button
+              className="toolbar-button"
+              onClick={onSaveAs}
+              aria-label="Save file as"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+                <line x1="12" y1="11" x2="12" y2="17" />
+                <polyline points="9 14 12 11 15 14" />
+              </svg>
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+      <div className="toolbar-center">
+        {editMode && hasUnsavedChanges && (
+          <Tooltip content="Unsaved changes">
+            <div className="dirty-indicator">
+              <svg width="6" height="6" viewBox="0 0 6 6">
+                <circle cx="3" cy="3" r="3" fill="currentColor" />
+              </svg>
+            </div>
+          </Tooltip>
+        )}
+      </div>
+      <div className="toolbar-right">
+        <div className="toolbar-group">
+          <Tooltip content={autosize ? 'Auto-resize ON' : 'Auto-resize OFF'}>
+            <button
+              className={`toolbar-button ${autosize ? 'toolbar-button-active' : ''}`}
+              onClick={onToggleAutosize}
+              aria-label="Toggle auto-resize"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+              </svg>
+            </button>
+          </Tooltip>
+          <Tooltip content={editMode ? 'View Mode (Cmd+E)' : 'Edit Mode (Cmd+E)'}>
+            <button
+              className="toolbar-button"
+              onClick={onToggleMode}
+              aria-label={editMode ? 'Switch to View Mode' : 'Switch to Edit Mode'}
+            >
+              {editMode ? (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              ) : (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+              )}
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+    </div>
+  );
+}

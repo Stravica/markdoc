@@ -542,3 +542,185 @@ body {
     color: #555;
   }
 }
+
+/* Tab bar styling */
+.tab-bar {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  background-color: #e8e8e8;
+  border-bottom: 1px solid #d0d0d0;
+  user-select: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex-shrink: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab-bar {
+    background-color: #252525;
+    border-bottom-color: #404040;
+  }
+}
+
+.tab-list {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-width: 100%;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 12px;
+  background-color: transparent;
+  border-right: 1px solid #d0d0d0;
+  color: #666;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  min-width: 120px;
+  max-width: 200px;
+  position: relative;
+}
+
+.tab:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+  color: #333;
+}
+
+.tab-active {
+  background-color: #ffffff;
+  color: #1a1a1a;
+  font-weight: 500;
+}
+
+.tab-active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: #0066cc;
+}
+
+.tab-dragging {
+  opacity: 0.5;
+}
+
+.tab-drag-over {
+  border-left: 2px solid #0066cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab {
+    border-right-color: #404040;
+    color: #888;
+  }
+
+  .tab:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #e5e5e5;
+  }
+
+  .tab-active {
+    background-color: #1a1a1a;
+    color: #e5e5e5;
+  }
+
+  .tab-active::after {
+    background-color: #4d9fff;
+  }
+
+  .tab-drag-over {
+    border-left-color: #4d9fff;
+  }
+}
+
+.tab-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tab-dirty-indicator {
+  color: #ff9500;
+  font-size: 18px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab-dirty-indicator {
+    color: #ff9f0a;
+  }
+}
+
+.tab-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.tab-close:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab-close:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+  }
+}
+
+/* Tab toolbar styling - secondary to global toolbar */
+.tab-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 10px;
+  background-color: #fafafa;
+  border-bottom: 1px solid #e8e8e8;
+  user-select: none;
+  overflow: visible;
+  position: relative;
+  z-index: 9;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab-toolbar {
+    background-color: #232323;
+    border-bottom-color: #3a3a3a;
+  }
+}
+
+/* Smaller buttons for tab toolbar */
+.tab-toolbar .toolbar-button {
+  width: 28px;
+  height: 28px;
+}
+
+.tab-toolbar .toolbar-button svg {
+  width: 16px;
+  height: 16px;
+}

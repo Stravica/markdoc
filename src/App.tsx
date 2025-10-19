@@ -7,9 +7,11 @@ import { invoke } from '@tauri-apps/api/core';
 import { Viewer } from './components/Viewer';
 import { Editor } from './components/Editor';
 import { Toolbar } from './components/Toolbar';
+import { PerTabToolbar } from './components/PerTabToolbar';
 import { Footer } from './components/Footer';
+import { TabBar } from './components/TabBar';
 import { useTheme } from './hooks/useTheme';
-import { FileState, WindowPreferences, WindowSize } from './types';
+import { WindowPreferences, WindowSize, Document, DocumentId, TabInfo, RegistryState, DocumentUpdate } from './types';
 import './App.css';
 
 const RECENT_FILES_KEY = 'markdown-viewer-recent-files';
@@ -21,14 +23,11 @@ const DEFAULT_VIEWER_SIZE: WindowSize = { width: 850, height: 1100 };
 const DEFAULT_EDITOR_SIZE: WindowSize = { width: 1400, height: 900 };
 
 function App() {
-  const [fileState, setFileState] = useState<FileState>({
-    content: '',
-    filePath: null,
-    hasUnsavedChanges: false,
-    lastSavedAt: null,
-  });
+  // Multi-document state
+  const [documents, setDocuments] = useState<Document[]>([]);
+  const [activeDocumentId, setActiveDocumentId] = useState<DocumentId | null>(null);
+
   const [editMode, setEditMode] = useState(false);
-  const [isDocumentOpen, setIsDocumentOpen] = useState(false);
   const [recentFiles, setRecentFiles] = useState<string[]>([]);
   const [menuReady, setMenuReady] = useState(false);
   const [windowPrefs, setWindowPrefs] = useState<WindowPreferences>({
@@ -50,6 +49,91 @@ function App() {
     handleToggleMode: () => {},
     handleRecent: (_path: string) => {},
   });
+
+  // Get active document
+  const activeDocument = documents.find(doc => doc.id === activeDocumentId) || null;
+  const isDocumentOpen = activeDocument !== null;
+
+  // Convert documents to TabInfo for TabBar
+  const tabs: TabInfo[] = documents.map(doc => ({
+    id: doc.id,
+    title: doc.file_path ? (doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled') : 'Untitled',
+    isDirty: doc.has_unsaved_changes,
+    isActive: doc.id === activeDocumentId,
+  }));
+
+  // Initialize: Load first document or create empty one
+  useEffect(() => {
+    const initializeDocuments = async () => {
+      try {
+        const docs = await invoke<Document[]>('get_all_documents');
+        if (docs.length === 0) {
+          // Create initial empty document
+          const docId = await invoke<string>('create_document', {
+            content: '',
+            file_path: null
+          });
+          // Set it as active
+          await invoke('set_active_document', { doc_id: docId });
+        } else {
+          // Documents already exist, get active one
+          const activeId = await invoke<string | null>('get_active_document_id');
+          if (activeId) {
+            setActiveDocumentId(activeId);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to initialize documents:', error);
+      }
+    };
+
+    void initializeDocuments();
+  }, []);
+
+  // Listen for registry state updates from backend
+  useEffect(() => {
+    const setupListener = async () => {
+      const unlisten = await listen<RegistryState>('registry://state', ({ payload }) => {
+        setDocuments(payload.documents);
+        if (payload.active_index !== null && payload.documents[payload.active_index]) {
+          setActiveDocumentId(payload.documents[payload.active_index].id);
+        } else {
+          setActiveDocumentId(null);
+        }
+      });
+      return unlisten;
+    };
+
+    let unlisten: UnlistenFn | null = null;
+    setupListener().then(fn => { unlisten = fn; });
+
+    return () => {
+      if (unlisten) {
+        unlisten();
+      }
+    };
+  }, []);
+
+  // Listen for individual document updates
+  useEffect(() => {
+    const setupListener = async () => {
+      const unlisten = await listen<DocumentUpdate>('document://updated', ({ payload }) => {
+        setDocuments(prev => prev.map(doc =>
+          doc.id === payload.docId ? payload.document : doc
+        ));
+      });
+      return unlisten;
+    };
+
+    let unlisten: UnlistenFn | null = null;
+    setupListener().then(fn => { unlisten = fn; });
+
+    return () => {
+      if (unlisten) {
+        unlisten();
+      }
+    };
+  }, []);
 
   // Load recent files from localStorage on mount
   useEffect(() => {
@@ -85,11 +169,11 @@ function App() {
     localStorage.setItem(WINDOW_PREFS_KEY, JSON.stringify(windowPrefs));
   }, [windowPrefs]);
 
-  // Update window title when file changes
+  // Update window title when active document changes
   useEffect(() => {
     const window = getCurrentWindow();
-    const fileName = fileState.filePath
-      ? (fileState.filePath.split('/').pop() || fileState.filePath.split('\\').pop())
+    const fileName = activeDocument?.file_path
+      ? (activeDocument.file_path.split('/').pop() || activeDocument.file_path.split('\\').pop())
       : '';
 
     const title = fileName
@@ -97,7 +181,7 @@ function App() {
       : 'Markdown Viewer';
 
     window.setTitle(title);
-  }, [fileState.filePath]);
+  }, [activeDocument?.file_path]);
 
   const setMenuEnabled = useCallback(
     async (itemId: string, enabled: boolean) => {
@@ -128,7 +212,7 @@ function App() {
 
   const syncMenuState = useCallback(async () => {
     const documentOpen = isDocumentOpen;
-    const hasUnsavedChanges = fileState.hasUnsavedChanges;
+    const hasUnsavedChanges = activeDocument?.has_unsaved_changes || false;
 
     if (!menuReady) {
       pendingMenuStateRef.current = { documentOpen, hasUnsavedChanges };
@@ -137,7 +221,7 @@ function App() {
 
     await applyMenuState(documentOpen, hasUnsavedChanges);
     pendingMenuStateRef.current = null;
-  }, [applyMenuState, fileState.hasUnsavedChanges, isDocumentOpen, menuReady]);
+  }, [applyMenuState, activeDocument?.has_unsaved_changes, isDocumentOpen, menuReady]);
 
   useEffect(() => {
     if (!menuReady) {
@@ -303,32 +387,29 @@ function App() {
   }, [windowPrefs.autosize, editMode]);
 
   const confirmUnsavedChanges = useCallback(() => {
-    if (fileState.hasUnsavedChanges) {
+    if (activeDocument?.has_unsaved_changes) {
       return confirm('You have unsaved changes. Continue?');
     }
     return true;
-  }, [fileState.hasUnsavedChanges]);
+  }, [activeDocument?.has_unsaved_changes]);
 
-  // Handle NEW
-  const handleNew = useCallback(() => {
-    if (!confirmUnsavedChanges()) {
-      return;
+  // Handle NEW - create new document
+  const handleNew = useCallback(async () => {
+    try {
+      const docId = await invoke<string>('create_document', {
+        content: '',
+        file_path: null,
+      });
+      // Set as active and switch to edit mode
+      await invoke('set_active_document', { doc_id: docId });
+      setEditMode(true);
+    } catch (error) {
+      console.error('Error creating new document:', error);
+      alert('Failed to create new document');
     }
-    setFileState({
-      content: '',
-      filePath: null,
-      hasUnsavedChanges: false,
-      lastSavedAt: null,
-    });
-    setIsDocumentOpen(true);
-    setEditMode(true);
-  }, [confirmUnsavedChanges]);
+  }, []);
 
   const openFile = useCallback(async (existingPath?: string) => {
-    if (!confirmUnsavedChanges()) {
-      return;
-    }
-
     try {
       let target = existingPath;
 
@@ -351,13 +432,15 @@ function App() {
 
       if (target) {
         const content = await readTextFile(target);
-        setFileState({
+
+        // Create new document with file content
+        const docId = await invoke<string>('create_document', {
           content,
-          filePath: target,
-          hasUnsavedChanges: false,
-          lastSavedAt: null, // File opened, not saved yet in this session
+          file_path: target,
         });
-        setIsDocumentOpen(true);
+
+        // Set as active
+        await invoke('set_active_document', { doc_id: docId });
         setEditMode(false);
         addToRecentFiles(target);
       }
@@ -365,29 +448,39 @@ function App() {
       console.error('Error opening file:', error);
       alert('Failed to open file');
     }
-  }, [addToRecentFiles, confirmUnsavedChanges]);
+  }, [addToRecentFiles]);
 
   const handleOpen = useCallback(() => {
     void openFile();
   }, [openFile]);
 
-  // Handle CLOSE
-  const handleClose = useCallback(() => {
+  // Handle CLOSE - close active tab
+  const handleClose = useCallback(async () => {
+    if (!activeDocumentId) {
+      return;
+    }
+
     if (!confirmUnsavedChanges()) {
       return;
     }
-    setFileState({
-      content: '',
-      filePath: null,
-      hasUnsavedChanges: false,
-      lastSavedAt: null,
-    });
-    setIsDocumentOpen(false);
-    setEditMode(false);
-  }, [confirmUnsavedChanges]);
+
+    try {
+      await invoke('close_document', { doc_id: activeDocumentId });
+
+      // If no documents left, optionally create a new empty one
+      // For now, just let it be empty
+    } catch (error) {
+      console.error('Error closing document:', error);
+      alert('Failed to close document');
+    }
+  }, [activeDocumentId, confirmUnsavedChanges]);
 
   // Handle SAVE AS
   const handleSaveAs = useCallback(async () => {
+    if (!activeDocument) {
+      return;
+    }
+
     try {
       const selected = await save({
         filters: [
@@ -399,52 +492,109 @@ function App() {
       });
 
       if (selected) {
-        await writeTextFile(selected, fileState.content);
-        setFileState((prev) => ({
-          ...prev,
-          filePath: selected,
-          hasUnsavedChanges: false,
-          lastSavedAt: new Date(),
-        }));
+        await writeTextFile(selected, activeDocument.content);
+
+        // Update document with new file path and mark as saved
+        await invoke('update_document_file_path', {
+          doc_id: activeDocument.id,
+          file_path: selected
+        });
+        await invoke('mark_document_saved', {
+          doc_id: activeDocument.id,
+          timestamp: Date.now()
+        });
+
         addToRecentFiles(selected);
       }
     } catch (error) {
       console.error('Error saving file:', error);
       alert('Failed to save file');
     }
-  }, [fileState.content]);
+  }, [activeDocument, addToRecentFiles]);
 
   // Handle SAVE
   const handleSave = useCallback(async () => {
-    if (!fileState.filePath) {
+    if (!activeDocument) {
+      return;
+    }
+
+    if (!activeDocument.file_path) {
       await handleSaveAs();
       return;
     }
 
     try {
-      await writeTextFile(fileState.filePath, fileState.content);
-      setFileState((prev) => ({ ...prev, hasUnsavedChanges: false, lastSavedAt: new Date() }));
+      await writeTextFile(activeDocument.file_path, activeDocument.content);
+      await invoke('mark_document_saved', {
+        doc_id: activeDocument.id,
+        timestamp: Date.now()
+      });
     } catch (error) {
       console.error('Error saving file:', error);
       alert('Failed to save file');
     }
-  }, [fileState.content, fileState.filePath, handleSaveAs]);
+  }, [activeDocument, handleSaveAs]);
 
   // Handle content change
-  const handleContentChange = (newContent: string) => {
-    setFileState((prev) => ({
-      ...prev,
-      content: newContent,
-      hasUnsavedChanges: true,
-    }));
-  };
+  const handleContentChange = useCallback(async (newContent: string) => {
+    if (!activeDocumentId) {
+      return;
+    }
+
+    try {
+      await invoke('update_document_content', {
+        doc_id: activeDocumentId,
+        content: newContent,
+      });
+    } catch (error) {
+      console.error('Error updating document content:', error);
+    }
+  }, [activeDocumentId]);
 
   // Handle toggle mode
   const handleToggleMode = useCallback(() => {
     setEditMode((prev) => !prev);
   }, []);
 
-  // Listen for menu events - simple approach without dependencies
+  // Tab handlers
+  const handleTabClick = useCallback(async (tabId: DocumentId) => {
+    try {
+      await invoke('set_active_document', { doc_id: tabId });
+    } catch (error) {
+      console.error('Error switching tab:', error);
+    }
+  }, []);
+
+  const handleTabClose = useCallback(async (tabId: DocumentId) => {
+    const doc = documents.find(d => d.id === tabId);
+    if (doc?.has_unsaved_changes) {
+      if (!confirm('You have unsaved changes. Close anyway?')) {
+        return;
+      }
+    }
+
+    try {
+      await invoke('close_document', { doc_id: tabId });
+    } catch (error) {
+      console.error('Error closing tab:', error);
+    }
+  }, [documents]);
+
+  const handleTabReorder = useCallback(async (fromIndex: number, toIndex: number) => {
+    try {
+      await invoke('reorder_tabs', { from_index: fromIndex, to_index: toIndex });
+    } catch (error) {
+      console.error('Error reordering tabs:', error);
+    }
+  }, []);
+
+  const handleTabDetach = useCallback(async (tabId: DocumentId, x: number, y: number) => {
+    console.log('Tab detach requested:', tabId, 'at position:', x, y);
+    // TODO: Implement window creation in Phase 3
+    alert('Tab detachment will be implemented in Phase 3');
+  }, []);
+
+  // Listen for menu events
   useEffect(() => {
     handlersRef.current = {
       handleNew,
@@ -516,33 +666,46 @@ function App() {
   return (
     <div className="h-screen w-screen overflow-hidden" style={{ display: 'flex', flexDirection: 'column' }}>
       <Toolbar
-        editMode={editMode}
-        hasUnsavedChanges={fileState.hasUnsavedChanges}
-        autosize={windowPrefs.autosize}
-        onToggleMode={handleToggleMode}
-        onToggleAutosize={handleToggleAutosize}
         onNew={handleNew}
         onOpen={handleOpen}
-        onSave={handleSave}
-        onSaveAs={handleSaveAs}
-        onClose={handleClose}
-        closeDisabled={!isDocumentOpen}
-        saveDisabled={!isDocumentOpen || !fileState.hasUnsavedChanges}
-        saveAsDisabled={!isDocumentOpen}
-        modeToggleDisabled={!isDocumentOpen}
       />
+      {documents.length > 0 && (
+        <TabBar
+          tabs={tabs}
+          activeTabId={activeDocumentId}
+          onTabClick={handleTabClick}
+          onTabClose={handleTabClose}
+          onTabReorder={handleTabReorder}
+          onTabDetach={handleTabDetach}
+        />
+      )}
+      {activeDocument && (
+        <PerTabToolbar
+          document={activeDocument}
+          editMode={editMode}
+          autosize={windowPrefs.autosize}
+          onSave={handleSave}
+          onSaveAs={handleSaveAs}
+          onToggleMode={handleToggleMode}
+          onToggleAutosize={handleToggleAutosize}
+        />
+      )}
       <div style={{ flex: 1, overflow: 'hidden' }}>
         {editMode ? (
           <Editor
-            content={fileState.content}
+            content={activeDocument?.content || ''}
             onChange={handleContentChange}
             theme={theme}
           />
         ) : (
-          <Viewer content={fileState.content} />
+          <Viewer content={activeDocument?.content || ''} />
         )}
       </div>
-      <Footer content={fileState.content} lastSavedAt={fileState.lastSavedAt} isDocumentOpen={isDocumentOpen} />
+      <Footer
+        content={activeDocument?.content || ''}
+        lastSavedAt={activeDocument?.last_saved_at ? new Date(activeDocument.last_saved_at) : null}
+        isDocumentOpen={isDocumentOpen}
+      />
     </div>
   );
 }
