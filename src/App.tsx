@@ -770,34 +770,38 @@ function App() {
   }, []);
 
   return (
-    <div className="h-screen w-screen overflow-hidden" style={{ display: 'flex', flexDirection: 'column' }}>
+    <div className="h-screen w-screen" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       {/* Debug info */}
       <div style={{ background: '#fffacd', padding: '4px 8px', fontSize: '11px', fontFamily: 'monospace' }}>
         DEBUG: {documents.length} docs | Active: {activeDocumentId || 'none'} | Initialized: {initializedRef.current ? 'yes' : 'no'}
       </div>
-      {documents.length > 0 && (
-        <TabBar
-          tabs={tabs}
-          activeTabId={activeDocumentId}
-          onTabClick={handleTabClick}
-          onTabClose={handleTabClose}
-          onTabReorder={handleTabReorder}
-          onTabDetach={handleTabDetach}
-          onNew={handleNew}
-          onOpen={handleOpen}
-        />
-      )}
-      {activeDocument && (
-        <PerTabToolbar
-          document={activeDocument}
-          editMode={editMode}
-          autosize={windowPrefs.autosize}
-          onSave={handleSave}
-          onSaveAs={handleSaveAs}
-          onToggleMode={handleToggleMode}
-          onToggleAutosize={handleToggleAutosize}
-        />
-      )}
+      <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible' }}>
+        {documents.length > 0 && (
+          <TabBar
+            tabs={tabs}
+            activeTabId={activeDocumentId}
+            onTabClick={handleTabClick}
+            onTabClose={handleTabClose}
+            onTabReorder={handleTabReorder}
+            onTabDetach={handleTabDetach}
+            onNew={handleNew}
+            onOpen={handleOpen}
+          />
+        )}
+      </div>
+      <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible' }}>
+        {activeDocument && (
+          <PerTabToolbar
+            document={activeDocument}
+            editMode={editMode}
+            autosize={windowPrefs.autosize}
+            onSave={handleSave}
+            onSaveAs={handleSaveAs}
+            onToggleMode={handleToggleMode}
+            onToggleAutosize={handleToggleAutosize}
+          />
+        )}
+      </div>
       <div style={{ flex: 1, overflow: 'hidden' }}>
         {editMode ? (
           <Editor
