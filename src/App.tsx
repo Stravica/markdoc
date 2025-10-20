@@ -10,6 +10,7 @@ import { PerTabToolbar } from './components/PerTabToolbar';
 import { Footer } from './components/Footer';
 import { TabBar } from './components/TabBar';
 import { useTheme } from './hooks/useTheme';
+import { useMarkdownTheme } from './hooks/useMarkdownTheme';
 import { useWindowResize } from './hooks/useWindowResize';
 import { Document, DocumentId, TabInfo, RegistryState, DocumentUpdate } from './types';
 import { createDetachedWindow } from './utils/windowManager';
@@ -34,7 +35,9 @@ function App() {
     null,
   );
   const initializedRef = useRef(false);
+  const isInitialMountRef = useRef(true);
   const theme = useTheme();
+  const [markdownTheme, setMarkdownTheme] = useMarkdownTheme();
   const handlersRef = useRef({
     handleNew: () => {},
     handleOpen: () => {},
@@ -172,8 +175,12 @@ function App() {
     }
   }, []);
 
-  // Save recent files to localStorage when they change
+  // Save recent files to localStorage when they change (skip on initial mount)
   useEffect(() => {
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      return;
+    }
     localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(recentFiles));
   }, [recentFiles]);
 
@@ -776,18 +783,16 @@ function App() {
   return (
     <div className="h-screen w-screen" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible', zIndex: 10000 }}>
-        {documents.length > 0 && (
-          <TabBar
-            tabs={tabs}
-            activeTabId={activeDocumentId}
-            onTabClick={handleTabClick}
-            onTabClose={handleTabClose}
-            onTabReorder={handleTabReorder}
-            onTabDetach={handleTabDetach}
-            onNew={handleNew}
-            onOpen={handleOpen}
-          />
-        )}
+        <TabBar
+          tabs={tabs}
+          activeTabId={activeDocumentId}
+          onTabClick={handleTabClick}
+          onTabClose={handleTabClose}
+          onTabReorder={handleTabReorder}
+          onTabDetach={handleTabDetach}
+          onNew={handleNew}
+          onOpen={handleOpen}
+        />
       </div>
       <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible' }}>
         {activeDocument && (
@@ -795,10 +800,12 @@ function App() {
             editMode={editMode}
             autosize={windowPrefs.autosize}
             hasUnsavedChanges={hasUnsavedChanges}
+            theme={markdownTheme}
             onSave={handleSave}
             onSaveAs={handleSaveAs}
             onToggleMode={handleToggleMode}
             onToggleAutosize={handleToggleAutosize}
+            onThemeChange={setMarkdownTheme}
           />
         )}
       </div>
@@ -808,9 +815,10 @@ function App() {
             content={activeDocument?.content || ''}
             onChange={handleContentChange}
             theme={theme}
+            markdownTheme={markdownTheme}
           />
         ) : (
-          <Viewer content={activeDocument?.content || ''} />
+          <Viewer content={activeDocument?.content || ''} theme={markdownTheme} />
         )}
       </div>
       <Footer

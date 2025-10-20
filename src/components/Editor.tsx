@@ -13,9 +13,10 @@ interface EditorProps {
   content: string;
   onChange: (value: string) => void;
   theme: 'light' | 'dark';
+  markdownTheme: 'default' | 'cobalt' | 'sage';
 }
 
-export function Editor({ content, onChange, theme }: EditorProps) {
+export function Editor({ content, onChange, theme, markdownTheme }: EditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const updatingContentRef = useRef(false);
@@ -191,7 +192,7 @@ export function Editor({ content, onChange, theme }: EditorProps) {
         style={{ cursor: isDragging ? 'col-resize' : 'col-resize' }}
       />
       <div className="preview-pane" style={{ width: `${100 - splitPosition}%` }}>
-        <Viewer content={localContent} />
+        <Viewer content={localContent} theme={markdownTheme} />
       </div>
     </div>
   );

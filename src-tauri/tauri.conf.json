@@ -43,8 +43,24 @@
             "core:menu:default",
             "dialog:allow-open",
             "dialog:allow-save",
-            "fs:allow-read-text-file",
-            "fs:allow-write-text-file",
+            {
+              "identifier": "fs:allow-read-text-file",
+              "allow": [
+                { "path": "$HOME/**" },
+                { "path": "$DOCUMENT/**" },
+                { "path": "$DESKTOP/**" },
+                { "path": "$DOWNLOAD/**" }
+              ]
+            },
+            {
+              "identifier": "fs:allow-write-text-file",
+              "allow": [
+                { "path": "$HOME/**" },
+                { "path": "$DOCUMENT/**" },
+                { "path": "$DESKTOP/**" },
+                { "path": "$DOWNLOAD/**" }
+              ]
+            },
             {
               "identifier": "opener:allow-open-url",
               "allow": [
@@ -68,7 +84,24 @@
             "core:window:allow-inner-size",
             "core:window:allow-is-maximized",
             "dialog:allow-save",
-            "fs:allow-write-text-file",
+            {
+              "identifier": "fs:allow-read-text-file",
+              "allow": [
+                { "path": "$HOME/**" },
+                { "path": "$DOCUMENT/**" },
+                { "path": "$DESKTOP/**" },
+                { "path": "$DOWNLOAD/**" }
+              ]
+            },
+            {
+              "identifier": "fs:allow-write-text-file",
+              "allow": [
+                { "path": "$HOME/**" },
+                { "path": "$DOCUMENT/**" },
+                { "path": "$DESKTOP/**" },
+                { "path": "$DOWNLOAD/**" }
+              ]
+            },
             {
               "identifier": "opener:allow-open-url",
               "allow": [

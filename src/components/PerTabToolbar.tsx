@@ -4,22 +4,30 @@ interface PerTabToolbarProps {
   editMode: boolean;
   autosize: boolean;
   hasUnsavedChanges: boolean;
+  theme: 'default' | 'cobalt' | 'sage';
   onSave: () => void;
   onSaveAs: () => void;
   onToggleMode: () => void;
   onToggleAutosize: () => void;
+  onThemeChange: (theme: 'default' | 'cobalt' | 'sage') => void;
 }
 
 export function PerTabToolbar({
   editMode,
   autosize,
   hasUnsavedChanges,
+  theme,
   onSave,
   onSaveAs,
   onToggleMode,
   onToggleAutosize,
+  onThemeChange,
 }: PerTabToolbarProps) {
   const saveDisabled = !hasUnsavedChanges;
+
+  const handleThemeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    onThemeChange(e.target.value as 'default' | 'cobalt' | 'sage');
+  };
 
   return (
     <div className="tab-toolbar">
@@ -98,6 +106,14 @@ export function PerTabToolbar({
                 </svg>
               )}
             </button>
+          </Tooltip>
+          <div className="toolbar-separator" />
+          <Tooltip content="Theme">
+            <select className="theme-select" value={theme} onChange={handleThemeChange}>
+              <option value="default">Default</option>
+              <option value="cobalt">Cobalt</option>
+              <option value="sage">Sage</option>
+            </select>
           </Tooltip>
         </div>
       </div>

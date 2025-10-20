@@ -14,11 +14,11 @@ import 'prismjs/components/prism-markdown';
 import 'prismjs/components/prism-yaml';
 import 'prismjs/components/prism-rust';
 import 'prismjs/components/prism-go';
-import { useMarkdownTheme } from '../hooks/useMarkdownTheme';
 import { interceptLinksInContainer } from '../utils/linkHandler';
 
 interface ViewerProps {
   content: string;
+  theme: 'default' | 'cobalt' | 'sage';
 }
 
 // Configure markdown-it with custom fence renderer
@@ -83,10 +83,8 @@ md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
   `;
 };
 
-export function Viewer({ content }: ViewerProps) {
+export function Viewer({ content, theme }: ViewerProps) {
   const viewerRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [theme, setTheme] = useMarkdownTheme();
   const [tooltipState, setTooltipState] = useState<{
     visible: boolean;
     text: string;
@@ -194,28 +192,13 @@ export function Viewer({ content }: ViewerProps) {
     }
   };
 
-  const handleThemeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setTheme(e.target.value as 'default' | 'cobalt' | 'sage');
-  };
-
   return (
-    <div className="h-screen overflow-auto bg-white dark:bg-gray-900" style={{ display: 'flex', flexDirection: 'column' }}>
-      <div className="preview-toolbar">
-        <div className="preview-toolbar-right">
-          <select className="theme-select" value={theme} onChange={handleThemeChange}>
-            <option value="default">Default</option>
-            <option value="cobalt">Cobalt</option>
-            <option value="sage">Sage</option>
-          </select>
-        </div>
-      </div>
-      <div ref={containerRef} style={{ flex: 1, overflow: 'auto' }}>
-        <div className={`max-w-4xl mx-auto px-8 pb-12 theme-${theme}`}>
-          <div
-            ref={viewerRef}
-            className={`markdown-body prose dark:prose-invert max-w-none ${isWelcomeMessage ? 'welcome-message' : ''}`}
-          />
-        </div>
+    <div className="h-screen overflow-auto bg-white dark:bg-gray-900">
+      <div className={`max-w-4xl mx-auto px-8 py-12 theme-${theme}`}>
+        <div
+          ref={viewerRef}
+          className={`markdown-body prose dark:prose-invert max-w-none ${isWelcomeMessage ? 'welcome-message' : ''}`}
+        />
       </div>
       {tooltipState.visible && tooltipState.element && (
         <div
