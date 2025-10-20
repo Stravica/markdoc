@@ -31,6 +31,7 @@
     "@types/markdown-it": "^14.1.2",
     "@types/prismjs": "^1.26.5",
     "@uiw/react-tabs-draggable": "^1.0.1",
+    "isomorphic-dompurify": "^2.29.0",
     "markdown-it": "^14.1.0",
     "prismjs": "^1.30.0",
     "react": "^19.1.0",

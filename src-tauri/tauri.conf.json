@@ -44,7 +44,15 @@
             "dialog:allow-open",
             "dialog:allow-save",
             "fs:allow-read-text-file",
-            "fs:allow-write-text-file"
+            "fs:allow-write-text-file",
+            {
+              "identifier": "opener:allow-open-url",
+              "allow": [
+                { "url": "http://*" },
+                { "url": "https://*" }
+              ]
+            },
+            "opener:default"
           ]
         },
         {
@@ -60,7 +68,15 @@
             "core:window:allow-inner-size",
             "core:window:allow-is-maximized",
             "dialog:allow-save",
-            "fs:allow-write-text-file"
+            "fs:allow-write-text-file",
+            {
+              "identifier": "opener:allow-open-url",
+              "allow": [
+                { "url": "http://*" },
+                { "url": "https://*" }
+              ]
+            },
+            "opener:default"
           ]
         }
       ]

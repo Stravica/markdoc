@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import MarkdownIt from 'markdown-it';
+import DOMPurify from 'isomorphic-dompurify';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-javascript';
 import 'prismjs/components/prism-typescript';
@@ -14,6 +15,7 @@ import 'prismjs/components/prism-yaml';
 import 'prismjs/components/prism-rust';
 import 'prismjs/components/prism-go';
 import { useMarkdownTheme } from '../hooks/useMarkdownTheme';
+import { interceptLinksInContainer } from '../utils/linkHandler';
 
 interface ViewerProps {
   content: string;
@@ -98,7 +100,33 @@ export function Viewer({ content }: ViewerProps) {
       const rendered = md.render(
         content || '# Welcome to MarkDoc\n\nStart by opening a file or creating a new one.'
       );
-      viewerRef.current.innerHTML = rendered;
+
+      // Sanitize HTML to prevent XSS attacks
+      const sanitized = DOMPurify.sanitize(rendered, {
+        ALLOWED_TAGS: [
+          'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+          'p', 'br', 'hr',
+          'strong', 'em', 'b', 'i', 'u', 's', 'mark', 'code', 'pre',
+          'ul', 'ol', 'li',
+          'a',
+          'blockquote',
+          'table', 'thead', 'tbody', 'tr', 'th', 'td',
+          'div', 'span',
+          'img',
+          'button', 'svg', 'path', 'rect', // For code copy buttons
+        ],
+        ALLOWED_ATTR: [
+          'href', 'title', 'target', 'rel',
+          'class', 'id',
+          'src', 'alt', 'width', 'height',
+          'data-language', 'data-code', 'aria-label',
+          'viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+          'x', 'y', 'rx', 'd',
+        ],
+        ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+      });
+
+      viewerRef.current.innerHTML = sanitized;
 
       // Apply Prism syntax highlighting to all code blocks
       const codeBlocks = viewerRef.current.querySelectorAll('pre code[class*="language-"]');
@@ -115,18 +143,27 @@ export function Viewer({ content }: ViewerProps) {
         button.addEventListener('mouseleave', handleCopyButtonLeave);
         button.addEventListener('click', () => handleCopyClick(codeContent, button as HTMLElement));
       });
+
+      // Set up link interception for security
+      const cleanupLinks = interceptLinksInContainer(viewerRef.current);
+
+      // Cleanup function
+      return () => {
+        if (viewerRef.current) {
+          const copyButtons = viewerRef.current.querySelectorAll('.code-copy-btn');
+          copyButtons.forEach((button) => {
+            button.removeEventListener('mouseenter', handleCopyButtonHover);
+            button.removeEventListener('mouseleave', handleCopyButtonLeave);
+          });
+        }
+
+        // Clean up link interception
+        cleanupLinks();
+      };
     }
 
-    // Cleanup function
-    return () => {
-      if (viewerRef.current) {
-        const copyButtons = viewerRef.current.querySelectorAll('.code-copy-btn');
-        copyButtons.forEach((button) => {
-          button.removeEventListener('mouseenter', handleCopyButtonHover);
-          button.removeEventListener('mouseleave', handleCopyButtonLeave);
-        });
-      }
-    };
+    // Cleanup function (if viewerRef.current is null)
+    return () => {};
   }, [content]);
 
   const handleCopyButtonHover = (e: Event) => {
