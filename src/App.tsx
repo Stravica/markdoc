@@ -26,6 +26,8 @@ function App() {
 
   // Track edit mode per document
   const [editModes, setEditModes] = useState<Record<DocumentId, boolean>>({});
+  const [optimisticDirty, setOptimisticDirty] = useState<Set<DocumentId>>(new Set());
+  const [optimisticContent, setOptimisticContent] = useState<Record<DocumentId, string>>({});
   const [recentFiles, setRecentFiles] = useState<string[]>([]);
   const [menuReady, setMenuReady] = useState(false);
   const pendingMenuStateRef = useRef<{ documentOpen: boolean; hasUnsavedChanges: boolean } | null>(
@@ -50,6 +52,10 @@ function App() {
   // Get edit mode for active document (default to false)
   const editMode = activeDocumentId ? (editModes[activeDocumentId] ?? false) : false;
 
+  // Compute dirty state (checking both backend state and optimistic state)
+  const hasUnsavedChanges = activeDocument?.has_unsaved_changes ||
+                            (activeDocumentId && optimisticDirty.has(activeDocumentId)) || false;
+
   // Use the window resize hook
   const { windowPrefs, handleToggleAutosize } = useWindowResize(editMode, WINDOW_PREFS_KEY);
 
@@ -57,7 +63,7 @@ function App() {
   const tabs: TabInfo[] = documents.map(doc => ({
     id: doc.id,
     title: doc.file_path ? (doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled') : 'Untitled',
-    isDirty: doc.has_unsaved_changes,
+    isDirty: doc.has_unsaved_changes || optimisticDirty.has(doc.id),
     isActive: doc.id === activeDocumentId,
   }));
 
@@ -214,7 +220,7 @@ function App() {
 
   const syncMenuState = useCallback(async () => {
     const documentOpen = isDocumentOpen;
-    const hasUnsavedChanges = activeDocument?.has_unsaved_changes || false;
+    const hasUnsavedChanges = activeDocument?.has_unsaved_changes || (activeDocumentId && optimisticDirty.has(activeDocumentId)) || false;
 
     if (!menuReady) {
       pendingMenuStateRef.current = { documentOpen, hasUnsavedChanges };
@@ -223,7 +229,7 @@ function App() {
 
     await applyMenuState(documentOpen, hasUnsavedChanges);
     pendingMenuStateRef.current = null;
-  }, [applyMenuState, activeDocument?.has_unsaved_changes, isDocumentOpen, menuReady]);
+  }, [applyMenuState, activeDocument?.has_unsaved_changes, activeDocumentId, optimisticDirty, isDocumentOpen, menuReady]);
 
   useEffect(() => {
     if (!menuReady) {
@@ -345,11 +351,11 @@ function App() {
   }, []);
 
   const confirmUnsavedChanges = useCallback(() => {
-    if (activeDocument?.has_unsaved_changes) {
+    if (activeDocument?.has_unsaved_changes || (activeDocumentId && optimisticDirty.has(activeDocumentId))) {
       return confirm('You have unsaved changes. Continue?');
     }
     return true;
-  }, [activeDocument?.has_unsaved_changes]);
+  }, [activeDocument?.has_unsaved_changes, activeDocumentId, optimisticDirty]);
 
   // Handle NEW - create new document
   const handleNew = useCallback(async () => {
@@ -423,6 +429,17 @@ function App() {
             timestamp: fileModifiedTime,
           });
 
+          // Clear optimistic state
+          setOptimisticDirty(prev => {
+            const next = new Set(prev);
+            next.delete(activeDocument.id);
+            return next;
+          });
+          setOptimisticContent(prev => {
+            const { [activeDocument.id]: _, ...rest } = prev;
+            return rest;
+          });
+
           // Fetch and update state immediately instead of waiting for events
           const updatedDoc = await invoke<Document>('get_document', { docId: activeDocument.id });
           setDocuments(prev => prev.map(doc =>
@@ -442,6 +459,17 @@ function App() {
           await invoke('mark_document_saved', {
             docId: docId,
             timestamp: fileModifiedTime,
+          });
+
+          // Clear optimistic state for new document
+          setOptimisticDirty(prev => {
+            const next = new Set(prev);
+            next.delete(docId);
+            return next;
+          });
+          setOptimisticContent(prev => {
+            const { [docId]: _, ...rest } = prev;
+            return rest;
           });
 
           // Set as active
@@ -487,6 +515,9 @@ function App() {
       return;
     }
 
+    // Use optimistic content if available, otherwise use document content
+    const contentToSave = optimisticContent[activeDocument.id] ?? activeDocument.content;
+
     try {
       const selected = await save({
         filters: [
@@ -498,7 +529,7 @@ function App() {
       });
 
       if (selected) {
-        await writeTextFile(selected, activeDocument.content);
+        await writeTextFile(selected, contentToSave);
 
         // Update document with new file path and mark as saved
         await invoke('update_document_file_path', {
@@ -510,12 +541,23 @@ function App() {
           timestamp: Date.now()
         });
 
+        // Clear optimistic dirty state and content
+        setOptimisticDirty(prev => {
+          const next = new Set(prev);
+          next.delete(activeDocument.id);
+          return next;
+        });
+        setOptimisticContent(prev => {
+          const { [activeDocument.id]: _, ...rest } = prev;
+          return rest;
+        });
+
         addToRecentFiles(selected);
       }
     } catch (error) {
       console.error('Error saving file:', error);
     }
-  }, [activeDocument, addToRecentFiles]);
+  }, [activeDocument, addToRecentFiles, optimisticContent]);
 
   // Handle SAVE
   const handleSave = useCallback(async () => {
@@ -528,22 +570,40 @@ function App() {
       return;
     }
 
+    // Use optimistic content if available, otherwise use document content
+    const contentToSave = optimisticContent[activeDocument.id] ?? activeDocument.content;
+
     try {
-      await writeTextFile(activeDocument.file_path, activeDocument.content);
+      await writeTextFile(activeDocument.file_path, contentToSave);
       await invoke('mark_document_saved', {
         docId: activeDocument.id,
         timestamp: Date.now()
       });
+
+      // Clear optimistic dirty state and content
+      setOptimisticDirty(prev => {
+        const next = new Set(prev);
+        next.delete(activeDocument.id);
+        return next;
+      });
+      setOptimisticContent(prev => {
+        const { [activeDocument.id]: _, ...rest } = prev;
+        return rest;
+      });
     } catch (error) {
       console.error('Error saving file:', error);
     }
-  }, [activeDocument, handleSaveAs]);
+  }, [activeDocument, handleSaveAs, optimisticContent]);
 
   // Handle content change
   const handleContentChange = useCallback(async (newContent: string) => {
     if (!activeDocumentId) {
       return;
     }
+
+    // Optimistically mark as dirty and store content immediately
+    setOptimisticDirty(prev => new Set(prev).add(activeDocumentId));
+    setOptimisticContent(prev => ({ ...prev, [activeDocumentId]: newContent }));
 
     try {
       await invoke('update_document_content', {
@@ -575,7 +635,7 @@ function App() {
 
   const handleTabClose = useCallback(async (tabId: DocumentId) => {
     const doc = documents.find(d => d.id === tabId);
-    if (doc?.has_unsaved_changes) {
+    if (doc?.has_unsaved_changes || optimisticDirty.has(tabId)) {
       if (!confirm('You have unsaved changes. Close anyway?')) {
         return;
       }
@@ -586,7 +646,7 @@ function App() {
     } catch (error) {
       console.error('Error closing tab:', error);
     }
-  }, [documents]);
+  }, [documents, optimisticDirty]);
 
   const handleTabReorder = useCallback(async (fromIndex: number, toIndex: number) => {
     try {
@@ -732,9 +792,9 @@ function App() {
       <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible' }}>
         {activeDocument && (
           <PerTabToolbar
-            document={activeDocument}
             editMode={editMode}
             autosize={windowPrefs.autosize}
+            hasUnsavedChanges={hasUnsavedChanges}
             onSave={handleSave}
             onSaveAs={handleSaveAs}
             onToggleMode={handleToggleMode}

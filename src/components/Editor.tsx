@@ -22,6 +22,7 @@ export function Editor({ content, onChange, theme }: EditorProps) {
   const splitPaneRef = useRef<HTMLDivElement>(null);
   const [splitPosition, setSplitPosition] = useState(50); // Percentage
   const [isDragging, setIsDragging] = useState(false);
+  const [localContent, setLocalContent] = useState(content);
 
   // Create a compartment for theme to enable dynamic reconfiguration
   const themeCompartment = useMemo(() => new Compartment(), []);
@@ -61,7 +62,9 @@ export function Editor({ content, onChange, theme }: EditorProps) {
     EditorView.lineWrapping,
     EditorView.updateListener.of((update) => {
       if (update.docChanged && !updatingContentRef.current) {
-        onChangeRef.current(update.state.doc.toString());
+        const newContent = update.state.doc.toString();
+        setLocalContent(newContent);
+        onChangeRef.current(newContent);
       }
     }),
   ], []);
@@ -107,6 +110,9 @@ export function Editor({ content, onChange, theme }: EditorProps) {
 
       // Set flag to prevent onChange callback during this update
       updatingContentRef.current = true;
+
+      // Update local state to match external prop
+      setLocalContent(content);
 
       view.dispatch({
         changes: {
@@ -185,7 +191,7 @@ export function Editor({ content, onChange, theme }: EditorProps) {
         style={{ cursor: isDragging ? 'col-resize' : 'col-resize' }}
       />
       <div className="preview-pane" style={{ width: `${100 - splitPosition}%` }}>
-        <Viewer content={content} />
+        <Viewer content={localContent} />
       </div>
     </div>
   );

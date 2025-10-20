@@ -1,10 +1,9 @@
 import { Tooltip } from './Tooltip';
-import { Document } from '../types';
 
 interface PerTabToolbarProps {
-  document: Document;
   editMode: boolean;
   autosize: boolean;
+  hasUnsavedChanges: boolean;
   onSave: () => void;
   onSaveAs: () => void;
   onToggleMode: () => void;
@@ -12,15 +11,14 @@ interface PerTabToolbarProps {
 }
 
 export function PerTabToolbar({
-  document,
   editMode,
   autosize,
+  hasUnsavedChanges,
   onSave,
   onSaveAs,
   onToggleMode,
   onToggleAutosize,
 }: PerTabToolbarProps) {
-  const hasUnsavedChanges = document.has_unsaved_changes;
   const saveDisabled = !hasUnsavedChanges;
 
   return (
