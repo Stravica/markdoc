@@ -29,8 +29,10 @@
     "@tauri-apps/plugin-opener": "^2.5.0",
     "@tauri-apps/plugin-os": "^2.3.1",
     "@types/markdown-it": "^14.1.2",
+    "@types/prismjs": "^1.26.5",
     "@uiw/react-tabs-draggable": "^1.0.1",
     "markdown-it": "^14.1.0",
+    "prismjs": "^1.30.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
