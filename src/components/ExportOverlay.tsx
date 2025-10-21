@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface ExportOverlayProps {
   visible: boolean;
   stage: string;

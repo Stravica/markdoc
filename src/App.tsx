@@ -84,31 +84,25 @@ function App() {
   useEffect(() => {
     const initializeDocuments = async () => {
       if (initializedRef.current) {
-        console.log('[Init] Already initialized, skipping');
         return;
       }
       initializedRef.current = true;
-      console.log('[Init] Starting initialization');
 
       try {
         const docs = await invoke<Document[]>('get_all_documents');
-        console.log('[Init] Existing documents:', docs.length);
 
         if (docs.length === 0) {
           // Create initial empty document
-          console.log('[Init] Creating initial document');
           const docId = await invoke<string>('create_document', {
             content: '',
             filePath: null
           });
           // Set it as active
           await invoke('set_active_document', { docId: docId });
-          console.log('[Init] Created and activated document:', docId);
 
           // Don't manually set state - let the registry listener handle it
         } else {
           // Documents already exist, load them
-          console.log('[Init] Loading existing documents');
           setDocuments(docs);
           const activeId = await invoke<string | null>('get_active_document_id');
           if (activeId) {
@@ -131,7 +125,6 @@ function App() {
   useEffect(() => {
     const setupListener = async () => {
       const unlisten = await listen<RegistryState>('registry://state', ({ payload }) => {
-        console.log('[Registry] State update received:', payload.documents.length, 'documents');
         setDocuments(payload.documents);
         if (payload.active_index !== null && payload.documents[payload.active_index]) {
           setActiveDocumentId(payload.documents[payload.active_index].id);
@@ -378,19 +371,16 @@ function App() {
 
   // Handle NEW - create new document
   const handleNew = useCallback(async () => {
-    console.log('[NEW] handleNew called');
     try {
       const docId = await invoke<string>('create_document', {
         content: '',
         filePath: null,
       });
-      console.log('[NEW] Created document:', docId);
       // Set as active and switch to edit mode for this new document
       await invoke('set_active_document', { docId: docId });
       setEditModes(prev => ({ ...prev, [docId]: true }));
     } catch (error) {
       console.error('Error creating new document:', error);
-      console.error('Failed to create new document');
     }
   }, []);
 
@@ -429,12 +419,11 @@ function App() {
         try {
           fileModifiedTime = await invoke<number>('get_file_modified_time', { filePath: target });
         } catch (error) {
-          console.warn('Failed to get file modified time, using current time:', error);
+          // Use current time if unable to get file modified time
         }
 
         if (isActiveTabUninitialised && activeDocument) {
           // Reuse the existing uninitialised tab
-          console.log('[OPEN] Reusing uninitialised tab:', activeDocument.id);
           await invoke('update_document_content', {
             docId: activeDocument.id,
             content,
@@ -468,7 +457,6 @@ function App() {
           setEditModes(prev => ({ ...prev, [activeDocument.id]: false }));
         } else {
           // Create new document with file content
-          console.log('[OPEN] Creating new tab for file');
           const docId = await invoke<string>('create_document', {
             content,
             filePath: target,
@@ -669,12 +657,9 @@ function App() {
       });
 
       if (!selected) {
-        console.log('HTML export cancelled by user');
         setExportInProgress(false);
         return;
       }
-
-      console.log('HTML export target path:', selected);
 
       setExportProgress({ stage: 'Loading theme CSS', percent: 30 });
 
@@ -686,14 +671,10 @@ function App() {
         fetch('/themes/sage.css').then(r => r.text()),
       ]);
 
-      console.log('Theme CSS loaded:', { base: baseCSS.length, default: defaultCSS.length, cobalt: cobaltCSS.length, sage: sageCSS.length });
-
       setExportProgress({ stage: 'Generating HTML', percent: 60 });
 
       // Use optimistic content if available, otherwise use document content
       const contentToExport = optimisticContent[activeDocument.id] ?? activeDocument.content;
-
-      console.log('Calling export_html_command with theme:', markdownTheme);
 
       // Pass theme CSS to backend
       const themeMap: Record<string, string> = {
@@ -711,17 +692,12 @@ function App() {
         themeCss: themeMap
       });
 
-      console.log('HTML generated, length:', htmlContent.length);
-
       setExportProgress({ stage: 'Writing file', percent: 80 });
 
       // Write file
-      console.log('Writing HTML file to:', selected);
       await writeTextFile(selected, htmlContent);
 
       setExportProgress({ stage: 'Complete', percent: 100 });
-
-      console.log('HTML exported successfully to:', selected);
 
     } catch (error) {
       console.error('HTML export failed:', error);
@@ -759,8 +735,6 @@ function App() {
         return;
       }
 
-      console.log('PDF export target path:', selected);
-
       setExportProgress({ stage: 'Loading theme CSS', percent: 15 });
 
       // Load all theme CSS files from frontend
@@ -783,8 +757,6 @@ function App() {
         cobalt: cobaltCSS,
         sage: sageCSS,
       });
-
-      console.log('Generated pre-rendered HTML for PDF, length:', renderedHtml.length);
 
       setExportProgress({ stage: 'Generating PDF', percent: 50 });
 
@@ -849,7 +821,6 @@ function App() {
       // IMPORTANT: Capture window size FIRST, before any backend calls that might trigger state changes
       const currentWindow = getCurrentWindow();
       const windowSize = await currentWindow.innerSize();
-      console.log(`[Detach] Captured window size BEFORE detach: ${windowSize.width}x${windowSize.height}`);
 
       // Find the document to get its title
       const doc = documents.find(d => d.id === tabId);
@@ -864,7 +835,6 @@ function App() {
 
       // Get the edit mode for this tab
       const tabEditMode = editModes[tabId] ?? false;
-      console.log(`[Detach] Tab ${tabId} is in ${tabEditMode ? 'EDIT' : 'VIEW'} mode`);
 
       // Generate unique window label
       const windowLabel = `detached_${tabId}`;
@@ -884,11 +854,8 @@ function App() {
         { width: windowSize.width, height: windowSize.height },
         windowPrefs.autosize
       );
-
-      console.log('Tab detached successfully:', tabId);
     } catch (error) {
       console.error('Error detaching tab:', error);
-      console.error('Failed to detach tab:', error);
     }
   }, [documents, editModes, windowPrefs.autosize]);
 
@@ -901,7 +868,6 @@ function App() {
         }),
         listen('export://complete', () => {
           setExportProgress({ stage: 'Complete', percent: 100 });
-          console.log('Export completed successfully');
           setTimeout(() => setExportInProgress(false), 1000);
         }),
         listen<string>('export://error', ({ payload }) => {
@@ -910,7 +876,6 @@ function App() {
           setExportInProgress(false);
         }),
         listen('export://cancelled', () => {
-          console.log('Export cancelled');
           setExportInProgress(false);
         }),
       ];

@@ -17,6 +17,7 @@ const DETACHED_WINDOW_PREFS_KEY = 'markdoc-detached-window-prefs';
 export default function DetachedWindow() {
   const [document, setDocument] = useState<Document | null>(null);
   const theme = useTheme();
+  const [markdownTheme] = useState<'default' | 'cobalt' | 'sage'>('default');
 
   // Parse document ID, edit mode, and autosize from URL
   const urlParams = new URLSearchParams(window.location.search);
@@ -39,7 +40,6 @@ export default function DetachedWindow() {
   // Load document on mount
   useEffect(() => {
     if (!docId) {
-      console.error('No docId provided in URL');
       return;
     }
 
@@ -287,9 +287,10 @@ export default function DetachedWindow() {
             content={document.content}
             onChange={handleContentChange}
             theme={theme}
+            markdownTheme={markdownTheme}
           />
         ) : (
-          <Viewer content={document.content} />
+          <Viewer content={document.content} theme={markdownTheme} />
         )}
       </div>
 

@@ -56,7 +56,6 @@ export function useWindowResize(
       const window = getCurrentWindow();
       const logicalSize = new LogicalSize(size.width, size.height);
       await window.setSize(logicalSize);
-      console.log(`Window resized to ${size.width}x${size.height}`);
     } catch (error) {
       console.error('Error setting window size:', error);
     }
@@ -66,14 +65,10 @@ export function useWindowResize(
   useEffect(() => {
     const resizeWindow = async () => {
       const tauriWindow = getCurrentWindow();
-      const windowLabel = tauriWindow.label;
-
-      console.log(`[${windowLabel}] Resize effect triggered: editMode=${editMode}, autosize=${windowPrefs.autosize}`);
 
       // Don't auto-resize if window is maximized
       const isMaximized = await tauriWindow.isMaximized();
       if (isMaximized) {
-        console.log(`[${windowLabel}] Skipping auto-resize - window is maximized`);
         return;
       }
 
@@ -81,36 +76,29 @@ export function useWindowResize(
       const currentSize = await tauriWindow.innerSize();
       const currentHeight = currentSize.height;
       const currentWidth = currentSize.width;
-      console.log(`[${windowLabel}] Current size: ${currentWidth}x${currentHeight}`);
 
       // Check if this is likely the initial window size from tauri.conf.json (1200x800)
       const isInitialSize = currentWidth === 1200 && currentHeight === 800;
 
       if (windowPrefs.autosize) {
         const defaultSize = editMode ? DEFAULT_EDITOR_SIZE : DEFAULT_VIEWER_SIZE;
-        console.log(`[${windowLabel}] Autosize enabled, target size: ${defaultSize.width}x${defaultSize.height}`);
 
         if (isInitialSize) {
           // On initial load, apply full default dimensions
-          console.log(`[${windowLabel}] Initial size detected, applying full dimensions`);
           await applyWindowSize(defaultSize);
         } else {
           // After initial load, only change width to preserve user's height preference
-          console.log(`[${windowLabel}] Applying width ${defaultSize.width}, keeping height ${currentHeight}`);
           await applyWindowSize({ width: defaultSize.width, height: currentHeight });
         }
       } else {
-        console.log(`[${windowLabel}] Autosize disabled`);
         // When autosize is off, apply saved size for this mode
         const savedSize = editMode ? windowPrefs.editorSize : windowPrefs.viewerSize;
         if (savedSize) {
           // Use saved width, keep current height
-          console.log(`[${windowLabel}] Applying saved width ${savedSize.width}, keeping height ${currentHeight}`);
           await applyWindowSize({ width: savedSize.width, height: currentHeight });
         } else {
           // First time in this mode without autosize, use default width with current height
           const defaultWidth = editMode ? DEFAULT_EDITOR_SIZE.width : DEFAULT_VIEWER_SIZE.width;
-          console.log(`[${windowLabel}] No saved size, applying default width ${defaultWidth}, keeping height ${currentHeight}`);
           await applyWindowSize({ width: defaultWidth, height: currentHeight });
         }
       }

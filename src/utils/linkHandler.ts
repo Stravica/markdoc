@@ -99,52 +99,43 @@ export function classifyLink(href: string): LinkInfo {
  * Handles a link click safely based on its type
  * Returns true if the link was handled, false otherwise
  */
-export async function handleLink(href: string, currentFilePath?: string | null): Promise<boolean> {
+export async function handleLink(href: string, _currentFilePath?: string | null): Promise<boolean> {
   const linkInfo = classifyLink(href);
-
-  console.log('[LinkHandler] Handling link:', { href, linkInfo, currentFilePath });
 
   switch (linkInfo.type) {
     case 'external':
       // Open external http/https links in system browser
       try {
         await openUrl(linkInfo.href);
-        console.log('[LinkHandler] Opened external link:', linkInfo.href);
         return true;
       } catch (error) {
-        console.error('[LinkHandler] Failed to open external link:', error);
         alert(`Failed to open link: ${error}`);
         return false;
       }
 
     case 'dangerous':
       // Block dangerous links
-      console.warn('[LinkHandler] Blocked dangerous link:', linkInfo);
       alert(`Security: Blocked dangerous link with protocol ${linkInfo.protocol || 'unknown'}`);
       return false;
 
     case 'invalid':
       // Block invalid links
-      console.warn('[LinkHandler] Blocked invalid link:', linkInfo);
       alert(`Invalid link: ${linkInfo.error || 'Malformed URL'}`);
       return false;
 
     case 'hash':
       // Allow same-page anchor links (let browser handle)
-      console.log('[LinkHandler] Allowing hash link:', linkInfo.href);
       return false; // Return false to allow default browser behavior
 
     case 'relative':
-      // For now, just log relative links
+      // For now, just handle relative links
       // In the future, this could:
       // - Open .md files in MarkDoc
       // - Open other files with system default app
       // - Resolve relative to current file path
-      console.log('[LinkHandler] Relative link detected:', linkInfo.href);
 
       // If it's a markdown file, could open it in MarkDoc
       if (linkInfo.href.match(/\.md(arkdown)?$/i)) {
-        console.log('[LinkHandler] Markdown file link - could open in MarkDoc');
         // TODO: Implement opening in MarkDoc
         // For now, just alert the user
         alert(`Opening markdown files in MarkDoc is not yet implemented.\nLink: ${linkInfo.href}`);
@@ -152,11 +143,9 @@ export async function handleLink(href: string, currentFilePath?: string | null):
       }
 
       // For other relative links, could try to open with system default
-      console.log('[LinkHandler] Relative link - ignoring for now');
       return false;
 
     default:
-      console.warn('[LinkHandler] Unknown link type:', linkInfo);
       return false;
   }
 }

@@ -73,7 +73,6 @@ export function TabBar({
       if (deltaY > DETACH_THRESHOLD) {
         const tab = tabs[draggedIndex];
         if (tab) {
-          console.log('Detaching tab:', tab.title, 'deltaY:', deltaY);
           onTabDetach(tab.id, e.clientX, e.clientY);
         }
       }
