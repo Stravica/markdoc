@@ -7,6 +7,9 @@ interface PerTabToolbarProps {
   theme: 'default' | 'cobalt' | 'sage';
   onSave: () => void;
   onSaveAs: () => void;
+  onExportHtml: () => void;
+  onExportPdf: () => void;
+  isDocumentOpen: boolean;
   onToggleMode: () => void;
   onToggleAutosize: () => void;
   onThemeChange: (theme: 'default' | 'cobalt' | 'sage') => void;
@@ -19,6 +22,9 @@ export function PerTabToolbar({
   theme,
   onSave,
   onSaveAs,
+  onExportHtml,
+  onExportPdf,
+  isDocumentOpen,
   onToggleMode,
   onToggleAutosize,
   onThemeChange,
@@ -59,6 +65,41 @@ export function PerTabToolbar({
                 <polyline points="7 3 7 8 15 8" />
                 <line x1="12" y1="11" x2="12" y2="17" />
                 <polyline points="9 14 12 11 15 14" />
+              </svg>
+            </button>
+          </Tooltip>
+        </div>
+
+        <div className="toolbar-separator" />
+
+        <div className="toolbar-group">
+          <Tooltip content="Export as HTML (Cmd+Shift+H)">
+            <button
+              className="toolbar-button"
+              onClick={onExportHtml}
+              disabled={!isDocumentOpen}
+              aria-label="Export as HTML"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <path d="M10 13l-2 2 2 2"/>
+                <path d="M14 13l2 2-2 2"/>
+              </svg>
+            </button>
+          </Tooltip>
+          <Tooltip content="Export as PDF (Cmd+Shift+P)">
+            <button
+              className="toolbar-button"
+              onClick={onExportPdf}
+              disabled={!isDocumentOpen}
+              aria-label="Export as PDF"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="12" y1="11" x2="12" y2="17"/>
+                <polyline points="9 14 12 17 15 14"/>
               </svg>
             </button>
           </Tooltip>

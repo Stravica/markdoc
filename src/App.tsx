@@ -9,11 +9,14 @@ import { Editor } from './components/Editor';
 import { PerTabToolbar } from './components/PerTabToolbar';
 import { Footer } from './components/Footer';
 import { TabBar } from './components/TabBar';
+import { ExportOverlay } from './components/ExportOverlay';
 import { useTheme } from './hooks/useTheme';
 import { useMarkdownTheme } from './hooks/useMarkdownTheme';
 import { useWindowResize } from './hooks/useWindowResize';
 import { Document, DocumentId, TabInfo, RegistryState, DocumentUpdate } from './types';
 import { createDetachedWindow } from './utils/windowManager';
+import { sanitizeFilename } from './utils/fileUtils';
+import { generatePdfHtml } from './utils/pdfExport';
 import './App.css';
 
 const RECENT_FILES_KEY = 'markdoc-recent-files';
@@ -38,6 +41,11 @@ function App() {
   const isInitialMountRef = useRef(true);
   const theme = useTheme();
   const [markdownTheme, setMarkdownTheme] = useMarkdownTheme();
+
+  // Export state
+  const [exportInProgress, setExportInProgress] = useState(false);
+  const [exportProgress, setExportProgress] = useState({ stage: '', percent: 0 });
+
   const handlersRef = useRef({
     handleNew: () => {},
     handleOpen: () => {},
@@ -46,6 +54,8 @@ function App() {
     handleSaveAs: () => {},
     handleToggleMode: () => {},
     handleRecent: (_path: string) => {},
+    handleExportHtml: () => {},
+    handleExportPdf: () => {},
   });
 
   // Get active document
@@ -219,6 +229,8 @@ function App() {
         setMenuEnabled('file_close', documentOpen),
         setMenuEnabled('file_save', documentOpen && hasUnsavedChanges),
         setMenuEnabled('file_save_as', documentOpen),
+        setMenuEnabled('file_export_html', documentOpen),
+        setMenuEnabled('file_export_pdf', documentOpen),
         setMenuEnabled('toggle_mode', documentOpen),
       ]);
     },
@@ -631,6 +643,175 @@ function App() {
     }));
   }, [activeDocumentId]);
 
+  // Handle HTML export
+  const handleExportHtml = useCallback(async () => {
+    if (!activeDocument || exportInProgress) return;
+
+    try {
+      setExportInProgress(true);
+      setExportProgress({ stage: 'Preparing export', percent: 10 });
+
+      // Generate suggested filename
+      const baseName = activeDocument.file_path
+        ? activeDocument.file_path.split('/').pop()?.replace(/\.[^/.]+$/, '') || 'untitled'
+        : 'untitled';
+      const suggestedName = sanitizeFilename(baseName) + '.html';
+
+      setExportProgress({ stage: 'Choosing location', percent: 20 });
+
+      // Show save dialog
+      const selected = await save({
+        defaultPath: suggestedName,
+        filters: [{
+          name: 'HTML',
+          extensions: ['html', 'htm']
+        }]
+      });
+
+      if (!selected) {
+        console.log('HTML export cancelled by user');
+        setExportInProgress(false);
+        return;
+      }
+
+      console.log('HTML export target path:', selected);
+
+      setExportProgress({ stage: 'Loading theme CSS', percent: 30 });
+
+      // Load theme CSS files from frontend (Vite serves them)
+      const [baseCSS, defaultCSS, cobaltCSS, sageCSS] = await Promise.all([
+        fetch('/themes/base.css').then(r => r.text()),
+        fetch('/themes/default.css').then(r => r.text()),
+        fetch('/themes/cobalt.css').then(r => r.text()),
+        fetch('/themes/sage.css').then(r => r.text()),
+      ]);
+
+      console.log('Theme CSS loaded:', { base: baseCSS.length, default: defaultCSS.length, cobalt: cobaltCSS.length, sage: sageCSS.length });
+
+      setExportProgress({ stage: 'Generating HTML', percent: 60 });
+
+      // Use optimistic content if available, otherwise use document content
+      const contentToExport = optimisticContent[activeDocument.id] ?? activeDocument.content;
+
+      console.log('Calling export_html_command with theme:', markdownTheme);
+
+      // Pass theme CSS to backend
+      const themeMap: Record<string, string> = {
+        base: baseCSS,
+        default: defaultCSS,
+        cobalt: cobaltCSS,
+        sage: sageCSS,
+      };
+
+      // Generate HTML via backend
+      const htmlContent = await invoke<string>('export_html_command', {
+        content: contentToExport,
+        theme: markdownTheme,
+        title: baseName,
+        themeCss: themeMap
+      });
+
+      console.log('HTML generated, length:', htmlContent.length);
+
+      setExportProgress({ stage: 'Writing file', percent: 80 });
+
+      // Write file
+      console.log('Writing HTML file to:', selected);
+      await writeTextFile(selected, htmlContent);
+
+      setExportProgress({ stage: 'Complete', percent: 100 });
+
+      console.log('HTML exported successfully to:', selected);
+
+    } catch (error) {
+      console.error('HTML export failed:', error);
+      setExportProgress({ stage: 'Failed', percent: 0 });
+    } finally {
+      setTimeout(() => setExportInProgress(false), 500);
+    }
+  }, [activeDocument, exportInProgress, markdownTheme, optimisticContent]);
+
+  // Handle PDF export
+  const handleExportPdf = useCallback(async () => {
+    if (!activeDocument || exportInProgress) return;
+
+    try {
+      setExportInProgress(true);
+      setExportProgress({ stage: 'Preparing export', percent: 5 });
+
+      // Generate suggested filename
+      const baseName = activeDocument.file_path
+        ? activeDocument.file_path.split('/').pop()?.replace(/\.[^/.]+$/, '') || 'untitled'
+        : 'untitled';
+      const suggestedName = sanitizeFilename(baseName) + '.pdf';
+
+      // Show save dialog
+      const selected = await save({
+        defaultPath: suggestedName,
+        filters: [{
+          name: 'PDF',
+          extensions: ['pdf']
+        }]
+      });
+
+      if (!selected) {
+        setExportInProgress(false);
+        return;
+      }
+
+      console.log('PDF export target path:', selected);
+
+      setExportProgress({ stage: 'Loading theme CSS', percent: 15 });
+
+      // Load all theme CSS files from frontend
+      const [baseCSS, defaultCSS, cobaltCSS, sageCSS] = await Promise.all([
+        fetch('/themes/base.css').then(r => r.text()),
+        fetch('/themes/default.css').then(r => r.text()),
+        fetch('/themes/cobalt.css').then(r => r.text()),
+        fetch('/themes/sage.css').then(r => r.text()),
+      ]);
+
+      setExportProgress({ stage: 'Rendering HTML', percent: 30 });
+
+      // Use optimistic content if available, otherwise use document content
+      const contentToExport = optimisticContent[activeDocument.id] ?? activeDocument.content;
+
+      // Generate complete rendered HTML with embedded CSS
+      const renderedHtml = await generatePdfHtml(contentToExport, markdownTheme, {
+        base: baseCSS,
+        default: defaultCSS,
+        cobalt: cobaltCSS,
+        sage: sageCSS,
+      });
+
+      console.log('Generated pre-rendered HTML for PDF, length:', renderedHtml.length);
+
+      setExportProgress({ stage: 'Generating PDF', percent: 50 });
+
+      // Send pre-rendered HTML to backend for PDF conversion
+      await invoke('export_pdf_command', {
+        renderedHtml: renderedHtml,
+        outputPath: selected,
+      });
+
+      // Progress updates handled by event listener
+
+    } catch (error) {
+      console.error('PDF export failed:', error);
+      setExportInProgress(false);
+      setExportProgress({ stage: 'Failed', percent: 0 });
+    }
+  }, [activeDocument, exportInProgress, markdownTheme, optimisticContent]);
+
+  // Handle cancel export
+  const handleCancelExport = useCallback(async () => {
+    try {
+      await invoke('cancel_export');
+    } catch (error) {
+      console.error('Failed to cancel export:', error);
+    }
+  }, []);
+
   // Tab handlers
   const handleTabClick = useCallback(async (tabId: DocumentId) => {
     try {
@@ -711,6 +892,41 @@ function App() {
     }
   }, [documents, editModes, windowPrefs.autosize]);
 
+  // Listen for export progress events
+  useEffect(() => {
+    const setupListeners = async () => {
+      const listeners: Promise<UnlistenFn>[] = [
+        listen<{ stage: string; percent: number }>('export://progress', ({ payload }) => {
+          setExportProgress(payload);
+        }),
+        listen('export://complete', () => {
+          setExportProgress({ stage: 'Complete', percent: 100 });
+          console.log('Export completed successfully');
+          setTimeout(() => setExportInProgress(false), 1000);
+        }),
+        listen<string>('export://error', ({ payload }) => {
+          console.error('Export failed:', payload);
+          setExportProgress({ stage: 'Failed', percent: 0 });
+          setExportInProgress(false);
+        }),
+        listen('export://cancelled', () => {
+          console.log('Export cancelled');
+          setExportInProgress(false);
+        }),
+      ];
+
+      const resolved = await Promise.all(listeners);
+      return resolved;
+    };
+
+    let unlisteners: UnlistenFn[] = [];
+    setupListeners().then(listeners => { unlisteners = listeners; });
+
+    return () => {
+      unlisteners.forEach(unlisten => unlisten());
+    };
+  }, []);
+
   // Listen for menu events
   useEffect(() => {
     handlersRef.current = {
@@ -723,8 +939,10 @@ function App() {
       handleRecent: (path: string) => {
         void openFile(path);
       },
+      handleExportHtml,
+      handleExportPdf,
     };
-  }, [handleClose, handleNew, handleOpen, handleSave, handleSaveAs, handleToggleMode, openFile]);
+  }, [handleClose, handleNew, handleOpen, handleSave, handleSaveAs, handleToggleMode, openFile, handleExportHtml, handleExportPdf]);
 
   useEffect(() => {
     const pending: { disposed: boolean; listeners: UnlistenFn[] } = {
@@ -748,6 +966,12 @@ function App() {
         }),
         listen('menu://file_save_as', () => {
           handlersRef.current.handleSaveAs();
+        }),
+        listen('menu://export_html', () => {
+          handlersRef.current.handleExportHtml();
+        }),
+        listen('menu://export_pdf', () => {
+          handlersRef.current.handleExportPdf();
         }),
         listen('menu://toggle_mode', () => {
           handlersRef.current.handleToggleMode();
@@ -803,6 +1027,9 @@ function App() {
             theme={markdownTheme}
             onSave={handleSave}
             onSaveAs={handleSaveAs}
+            onExportHtml={handleExportHtml}
+            onExportPdf={handleExportPdf}
+            isDocumentOpen={isDocumentOpen}
             onToggleMode={handleToggleMode}
             onToggleAutosize={handleToggleAutosize}
             onThemeChange={setMarkdownTheme}
@@ -825,6 +1052,12 @@ function App() {
         content={activeDocument?.content || ''}
         lastSavedAt={activeDocument?.last_saved_at ? new Date(activeDocument.last_saved_at) : null}
         isDocumentOpen={isDocumentOpen}
+      />
+      <ExportOverlay
+        visible={exportInProgress}
+        stage={exportProgress.stage}
+        percent={exportProgress.percent}
+        onCancel={handleCancelExport}
       />
     </div>
   );

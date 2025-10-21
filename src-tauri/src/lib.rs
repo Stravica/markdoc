@@ -1,7 +1,8 @@
 mod document;
+mod export;
 
 use document::{broadcast_document_update, broadcast_registry_state, Document, DocumentId, ManagedDocumentRegistry, WindowLabel};
-use std::{collections::HashMap, fs, path::Path, sync::Mutex, time::UNIX_EPOCH};
+use std::{collections::HashMap, fs, path::Path, sync::{Arc, Mutex, atomic::AtomicBool}, time::UNIX_EPOCH};
 use tauri::{
     menu::{MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder},
     AppHandle, Emitter, Manager, State, Wry,
@@ -12,6 +13,8 @@ struct MenuHandles {
     file_close: MenuItem<Wry>,
     file_save: MenuItem<Wry>,
     file_save_as: MenuItem<Wry>,
+    file_export_html: MenuItem<Wry>,
+    file_export_pdf: MenuItem<Wry>,
     toggle_mode: MenuItem<Wry>,
     recent_files: Submenu<Wry>,
     window_list: Submenu<Wry>,
@@ -29,6 +32,21 @@ struct MenuState {
 
 #[derive(Default)]
 struct ManagedMenuState(Mutex<MenuState>);
+
+#[derive(Clone)]
+struct ExportState {
+    in_progress: Arc<Mutex<bool>>,
+    cancel_token: Arc<Mutex<Option<Arc<AtomicBool>>>>,
+}
+
+impl ExportState {
+    fn new() -> Self {
+        Self {
+            in_progress: Arc::new(Mutex::new(false)),
+            cancel_token: Arc::new(Mutex::new(None)),
+        }
+    }
+}
 
 #[allow(non_snake_case)]
 #[tauri::command]
@@ -51,6 +69,8 @@ fn update_menu_state(
             "file_close" => handles.file_close.clone(),
             "file_save" => handles.file_save.clone(),
             "file_save_as" => handles.file_save_as.clone(),
+            "file_export_html" => handles.file_export_html.clone(),
+            "file_export_pdf" => handles.file_export_pdf.clone(),
             "toggle_mode" => handles.toggle_mode.clone(),
             _ => return Err(format!("Unknown menu item id {}", itemId)),
         }
@@ -550,11 +570,137 @@ fn get_file_modified_time(file_path: String) -> Result<i64, String> {
 
 // ==================== END DOCUMENT MANAGEMENT COMMANDS ====================
 
+// ==================== EXPORT COMMANDS ====================
+
+#[tauri::command]
+async fn export_html_command(
+    _app: AppHandle,
+    content: String,
+    theme: String,
+    title: String,
+    theme_css: HashMap<String, String>,
+) -> Result<String, String> {
+    // Validate inputs
+    if content.is_empty() {
+        return Err("Content cannot be empty".to_string());
+    }
+
+    // Validate theme
+    let valid_theme = match theme.as_str() {
+        "default" | "cobalt" | "sage" => &theme,
+        _ => "default",
+    };
+
+    // Validate that all required CSS files were provided
+    if !theme_css.contains_key("base") ||
+       !theme_css.contains_key("default") ||
+       !theme_css.contains_key("cobalt") ||
+       !theme_css.contains_key("sage") {
+        return Err("Missing required theme CSS files".to_string());
+    }
+
+    // Generate HTML
+    export::export_html(&content, valid_theme, &title, theme_css)
+        .map_err(|e| format!("Export failed: {}", e))
+}
+
+#[tauri::command]
+async fn export_pdf_command(
+    app: AppHandle,
+    state: State<'_, ExportState>,
+    rendered_html: String,
+    output_path: String,
+) -> Result<(), String> {
+    // Check if export already in progress
+    {
+        let mut in_progress = state
+            .in_progress
+            .lock()
+            .map_err(|_| "Failed to lock export state".to_string())?;
+
+        if *in_progress {
+            return Err("Export already in progress".to_string());
+        }
+
+        *in_progress = true;
+    }
+
+    // Create cancel token
+    let cancel_token = Arc::new(AtomicBool::new(false));
+    {
+        let mut token = state
+            .cancel_token
+            .lock()
+            .map_err(|_| "Failed to lock cancel token".to_string())?;
+        *token = Some(cancel_token.clone());
+    }
+
+    let app_clone = app.clone();
+    let state_clone = state.inner().clone();
+
+    // Spawn async task
+    tauri::async_runtime::spawn(async move {
+        let result = export::export_pdf_from_html(
+            &rendered_html,
+            Path::new(&output_path),
+            app_clone.clone(),
+            cancel_token,
+        );
+
+        // Clear in_progress flag
+        {
+            if let Ok(mut in_progress) = state_clone.in_progress.lock() {
+                *in_progress = false;
+            }
+            if let Ok(mut token) = state_clone.cancel_token.lock() {
+                *token = None;
+            }
+        }
+
+        // Emit result
+        match result {
+            Ok(_) => {
+                let _ = app_clone.emit(
+                    "export://complete",
+                    (),
+                );
+            }
+            Err(e) => {
+                if e.contains("cancelled") {
+                    let _ = app_clone.emit("export://cancelled", ());
+                } else {
+                    let _ = app_clone.emit("export://error", e);
+                }
+            }
+        }
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
+fn cancel_export(state: State<ExportState>) -> Result<(), String> {
+    let token = state
+        .cancel_token
+        .lock()
+        .map_err(|_| "Failed to lock cancel token".to_string())?;
+
+    if let Some(token) = token.as_ref() {
+        token.store(true, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
+    } else {
+        Err("No export in progress".to_string())
+    }
+}
+
+// ==================== END EXPORT COMMANDS ====================
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(ManagedMenuState::default())
         .manage(ManagedDocumentRegistry::new())
+        .manage(ExportState::new())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -578,7 +724,10 @@ pub fn run() {
             detach_document,
             reattach_document,
             get_detached_windows,
-            get_file_modified_time
+            get_file_modified_time,
+            export_html_command,
+            export_pdf_command,
+            cancel_export
         ])
         .setup(|app| {
             // MENU ITEMS
@@ -598,6 +747,14 @@ pub fn run() {
                 .build(app)?;
             let file_save_as = MenuItemBuilder::with_id("file_save_as", "Save As...")
                 .accelerator("CmdOrCtrl+Shift+S")
+                .enabled(false)
+                .build(app)?;
+            let file_export_html = MenuItemBuilder::with_id("file_export_html", "Export as HTML...")
+                .accelerator("CmdOrCtrl+Shift+H")
+                .enabled(false)
+                .build(app)?;
+            let file_export_pdf = MenuItemBuilder::with_id("file_export_pdf", "Export as PDF...")
+                .accelerator("CmdOrCtrl+Shift+P")
                 .enabled(false)
                 .build(app)?;
             let toggle_mode = MenuItemBuilder::with_id("toggle_mode", "Toggle Edit/View Mode")
@@ -622,6 +779,9 @@ pub fn run() {
                 .separator()
                 .item(&file_save)
                 .item(&file_save_as)
+                .separator()
+                .item(&file_export_html)
+                .item(&file_export_pdf)
                 .separator()
                 .item(&toggle_mode)
                 .separator()
@@ -672,6 +832,8 @@ pub fn run() {
                     file_close: file_close.clone(),
                     file_save: file_save.clone(),
                     file_save_as: file_save_as.clone(),
+                    file_export_html: file_export_html.clone(),
+                    file_export_pdf: file_export_pdf.clone(),
                     toggle_mode: toggle_mode.clone(),
                     recent_files: recent_files_submenu.clone(),
                     window_list: window_list_submenu.clone(),
@@ -702,6 +864,12 @@ pub fn run() {
                     }
                     "file_save_as" => {
                         let _ = window.emit("menu://file_save_as", ());
+                    }
+                    "file_export_html" => {
+                        let _ = window.emit("menu://export_html", ());
+                    }
+                    "file_export_pdf" => {
+                        let _ = window.emit("menu://export_pdf", ());
                     }
                     "toggle_mode" => {
                         let _ = window.emit("menu://toggle_mode", ());
