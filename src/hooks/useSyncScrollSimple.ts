@@ -33,8 +33,25 @@ export function useSyncScrollSimple(
   const { enabled: initialEnabled = true } = options;
 
   const [enabled, setEnabled] = useState(initialEnabled);
-  const [contentRef, setContentRef] = useState<HTMLDivElement | null>(null);
-  const [scrollContainerRef, setScrollContainerRef] = useState<HTMLDivElement | null>(null);
+  const contentRefState = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRefState = useRef<HTMLDivElement | null>(null);
+  const [, forceUpdate] = useState({});
+
+  // Use refs directly instead of state for immediate access
+  const contentRef = contentRefState.current;
+  const scrollContainerRef = scrollContainerRefState.current;
+
+  const setContentRef = useCallback((ref: HTMLDivElement | null) => {
+    console.log('setContentRef called with:', ref);
+    contentRefState.current = ref;
+    forceUpdate({});
+  }, []);
+
+  const setScrollContainerRef = useCallback((ref: HTMLDivElement | null) => {
+    console.log('setScrollContainerRef called with:', ref);
+    scrollContainerRefState.current = ref;
+    forceUpdate({});
+  }, []);
 
   // Track scroll source to prevent feedback loops
   const scrollSourceRef = useRef<ScrollSource>(null);
@@ -47,6 +64,8 @@ export function useSyncScrollSimple(
     const scrollTop = element.scrollTop;
     const scrollHeight = element.scrollHeight;
     const clientHeight = element.clientHeight;
+
+    console.log('getScrollPercentage:', { scrollTop, scrollHeight, clientHeight });
 
     if (scrollHeight <= clientHeight) return 0;
     return scrollTop / (scrollHeight - clientHeight);
@@ -80,28 +99,43 @@ export function useSyncScrollSimple(
    * Sync viewer scroll based on editor position (simplified)
    */
   const syncViewerFromEditor = useCallback((view: EditorView) => {
-    if (!view || !enabled || !scrollContainerRef || scrollSourceRef.current === 'viewer') {
+    const currentScrollContainerRef = scrollContainerRefState.current;
+
+    console.log('syncViewerFromEditor called', {
+      hasView: !!view,
+      enabled,
+      hasScrollContainerRef: !!currentScrollContainerRef,
+      scrollSource: scrollSourceRef.current,
+      isScrolling: isScrollingRef.current
+    });
+
+    if (!view || !enabled || !currentScrollContainerRef || scrollSourceRef.current === 'viewer') {
+      console.log('syncViewerFromEditor early return');
       return;
     }
 
     // Prevent concurrent scrolling
-    if (isScrollingRef.current) return;
+    if (isScrollingRef.current) {
+      console.log('syncViewerFromEditor: already scrolling');
+      return;
+    }
     isScrollingRef.current = true;
 
     try {
       // Get editor scroll percentage
       const editorPercent = getScrollPercentage(view.scrollDOM);
+      console.log('Editor scroll percentage:', editorPercent);
 
       // Apply to viewer
       scrollSourceRef.current = 'editor';
-      applyScrollPercentage(scrollContainerRef, editorPercent);
+      applyScrollPercentage(currentScrollContainerRef, editorPercent);
 
       clearScrollLock();
     } catch (error) {
       console.error('Error syncing viewer scroll:', error);
       isScrollingRef.current = false;
     }
-  }, [enabled, scrollContainerRef, getScrollPercentage, applyScrollPercentage, clearScrollLock]);
+  }, [enabled, getScrollPercentage, applyScrollPercentage, clearScrollLock]);
 
   /**
    * Sync editor scroll based on viewer position (simplified)
@@ -160,9 +194,10 @@ export function useSyncScrollSimple(
    * Capture current viewer scroll position as percentage
    */
   const captureViewerPosition = useCallback((): number => {
-    if (!scrollContainerRef) return 0;
-    return getScrollPercentage(scrollContainerRef);
-  }, [scrollContainerRef, getScrollPercentage]);
+    const currentScrollContainerRef = scrollContainerRefState.current;
+    if (!currentScrollContainerRef) return 0;
+    return getScrollPercentage(currentScrollContainerRef);
+  }, [getScrollPercentage]);
 
   /**
    * Apply initial scroll position when editor is mounted
