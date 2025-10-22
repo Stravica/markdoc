@@ -35,22 +35,16 @@ export function useSyncScrollSimple(
   const [enabled, setEnabled] = useState(initialEnabled);
   const contentRefState = useRef<HTMLDivElement | null>(null);
   const scrollContainerRefState = useRef<HTMLDivElement | null>(null);
-  const [, forceUpdate] = useState({});
 
-  // Use refs directly instead of state for immediate access
-  const contentRef = contentRefState.current;
-  const scrollContainerRef = scrollContainerRefState.current;
-
+  // Simple ref setters without re-render
   const setContentRef = useCallback((ref: HTMLDivElement | null) => {
-    console.log('setContentRef called with:', ref);
+    console.log('setContentRef called with:', !!ref);
     contentRefState.current = ref;
-    forceUpdate({});
   }, []);
 
   const setScrollContainerRef = useCallback((ref: HTMLDivElement | null) => {
-    console.log('setScrollContainerRef called with:', ref);
+    console.log('setScrollContainerRef called with:', !!ref);
     scrollContainerRefState.current = ref;
-    forceUpdate({});
   }, []);
 
   // Track scroll source to prevent feedback loops
@@ -245,9 +239,9 @@ export function useSyncScrollSimple(
     setEnabled,
     editorScrollHandler,
     viewerScrollHandler,
-    contentRef,
+    contentRef: contentRefState.current,
     setContentRef,
-    scrollContainerRef,
+    scrollContainerRef: scrollContainerRefState.current,
     setScrollContainerRef,
     captureViewerPosition,
     applyInitialEditorPosition,
