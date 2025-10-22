@@ -59,7 +59,13 @@ export function useSyncScrollSimple(
     const scrollHeight = element.scrollHeight;
     const clientHeight = element.clientHeight;
 
-    console.log('getScrollPercentage:', { scrollTop, scrollHeight, clientHeight });
+    console.log('getScrollPercentage:', {
+      element: element.className || element.tagName,
+      scrollTop,
+      scrollHeight,
+      clientHeight,
+      hasScroll: scrollHeight > clientHeight
+    });
 
     if (scrollHeight <= clientHeight) return 0;
     return scrollTop / (scrollHeight - clientHeight);
@@ -116,6 +122,16 @@ export function useSyncScrollSimple(
     isScrollingRef.current = true;
 
     try {
+      // Debug: Check what scrollDOM actually is
+      console.log('Editor scrollDOM:', {
+        element: view.scrollDOM,
+        className: view.scrollDOM.className,
+        scrollTop: view.scrollDOM.scrollTop,
+        scrollHeight: view.scrollDOM.scrollHeight,
+        clientHeight: view.scrollDOM.clientHeight,
+        offsetHeight: view.scrollDOM.offsetHeight
+      });
+
       // Get editor scroll percentage
       const editorPercent = getScrollPercentage(view.scrollDOM);
       console.log('Editor scroll percentage:', editorPercent);
