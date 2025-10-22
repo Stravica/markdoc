@@ -609,7 +609,7 @@ body {
 .tab-bar-wrapper {
   display: flex;
   align-items: center;
-  height: 36px;
+  height: 44px;
   background-color: #e8e8e8;
   border-bottom: 1px solid #d0d0d0;
   user-select: none;
@@ -641,7 +641,7 @@ body {
   height: 100%;
   flex: 1;
   min-width: 0;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .tab {
@@ -649,14 +649,15 @@ body {
   align-items: center;
   gap: 8px;
   height: 100%;
-  padding: 0 12px;
+  padding: 0 16px;
   background-color: transparent;
   border-right: 1px solid #d0d0d0;
   color: #666;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
+  flex: 1;
   min-width: 120px;
-  max-width: 200px;
+  max-width: 240px;
   position: relative;
 }
 
@@ -766,25 +767,31 @@ body {
   }
 }
 
-/* Tab bar actions (NEW/OPEN buttons on the right) */
-.tab-bar-actions {
+/* Tab bar new button (PLUS button on the right of tabs) */
+.tab-bar-new-button {
   display: flex;
   align-items: center;
-  gap: 2px;
   padding: 0 8px;
   flex-shrink: 0;
   overflow: visible;
   position: relative;
+  border-left: 1px solid #d0d0d0;
 }
 
-.tab-bar-actions .toolbar-button {
-  width: 32px;
-  height: 32px;
+@media (prefers-color-scheme: dark) {
+  .tab-bar-new-button {
+    border-left-color: #404040;
+  }
 }
 
-.tab-bar-actions .toolbar-button svg {
-  width: 18px;
-  height: 18px;
+.tab-bar-new-button .toolbar-button {
+  width: 36px;
+  height: 36px;
+}
+
+.tab-bar-new-button .toolbar-button svg {
+  width: 20px;
+  height: 20px;
 }
 
 /* Tab toolbar styling - secondary to global toolbar */
@@ -792,8 +799,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 32px;
-  padding: 0 10px;
+  height: 36px;
+  padding: 0 12px;
   background-color: #fdfdfd;
   border-bottom: 1px solid #ececec;
   user-select: none;
@@ -811,13 +818,13 @@ body {
 
 /* Smaller buttons for tab toolbar */
 .tab-toolbar .toolbar-button {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
 }
 
 .tab-toolbar .toolbar-button svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
 }
 
 /* Zoom controls styling */
@@ -828,10 +835,10 @@ body {
 }
 
 .zoom-display {
-  min-width: 52px;
-  font-size: 12px;
+  min-width: 54px;
+  font-size: 13px;
   font-weight: 500;
-  padding: 0 8px;
+  padding: 0 10px;
   cursor: pointer;
 }
 
@@ -954,10 +961,11 @@ body {
 }
 
 /* Native select styling */
-.theme-select {
+.theme-select,
+.export-select {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 12px;
-  padding: 4px 24px 4px 8px;
+  font-size: 13px;
+  padding: 5px 26px 5px 10px;
   border: 1px solid #d0d0d0;
   border-radius: 4px;
   background-color: #ffffff;
@@ -971,28 +979,38 @@ body {
   appearance: none;
 }
 
-.theme-select:hover {
+.theme-select:hover,
+.export-select:hover:not(:disabled) {
   border-color: #999;
 }
 
-.theme-select:focus {
+.theme-select:focus,
+.export-select:focus {
   border-color: #0066cc;
   box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.1);
 }
 
+.export-select:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 @media (prefers-color-scheme: dark) {
-  .theme-select {
+  .theme-select,
+  .export-select {
     background-color: #2a2a2a;
     border-color: #404040;
     color: #e5e5e5;
     background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%23999' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 
-  .theme-select:hover {
+  .theme-select:hover,
+  .export-select:hover:not(:disabled) {
     border-color: #666;
   }
 
-  .theme-select:focus {
+  .theme-select:focus,
+  .export-select:focus {
     border-color: #4d9fff;
     box-shadow: 0 0 0 2px rgba(77, 159, 255, 0.15);
   }

@@ -46,6 +46,17 @@ export function PerTabToolbar({
     onThemeChange(e.target.value as 'default' | 'cobalt' | 'sage');
   };
 
+  const handleExportChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = e.target.value;
+    if (value === 'html') {
+      onExportHtml();
+    } else if (value === 'pdf') {
+      onExportPdf();
+    }
+    // Reset to default after action
+    e.target.value = '';
+  };
+
   return (
     <div className="tab-toolbar">
       <div className="toolbar-left">
@@ -84,35 +95,18 @@ export function PerTabToolbar({
         <div className="toolbar-separator" />
 
         <div className="toolbar-group">
-          <Tooltip content="Export as HTML (Cmd+Shift+H)">
-            <button
-              className="toolbar-button"
-              onClick={onExportHtml}
+          <Tooltip content="Export">
+            <select
+              className="export-select"
+              onChange={handleExportChange}
               disabled={!isDocumentOpen}
-              aria-label="Export as HTML"
+              value=""
+              aria-label="Export"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-                <path d="M10 13l-2 2 2 2"/>
-                <path d="M14 13l2 2-2 2"/>
-              </svg>
-            </button>
-          </Tooltip>
-          <Tooltip content="Export as PDF (Cmd+Shift+P)">
-            <button
-              className="toolbar-button"
-              onClick={onExportPdf}
-              disabled={!isDocumentOpen}
-              aria-label="Export as PDF"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-                <line x1="12" y1="11" x2="12" y2="17"/>
-                <polyline points="9 14 12 17 15 14"/>
-              </svg>
-            </button>
+              <option value="" disabled>Export</option>
+              <option value="html">HTML</option>
+              <option value="pdf">PDF</option>
+            </select>
           </Tooltip>
         </div>
       </div>
@@ -128,51 +122,47 @@ export function PerTabToolbar({
         )}
       </div>
       <div className="toolbar-right">
-        {editMode && (
-          <>
-            <div className="toolbar-group zoom-controls">
-              <Tooltip content="Zoom Out (Cmd+-)">
-                <button
-                  className="toolbar-button"
-                  onClick={onZoomOut}
-                  disabled={zoomOutDisabled}
-                  aria-label="Zoom out"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="M8 11h6" />
-                    <path d="M21 21l-4.35-4.35" />
-                  </svg>
-                </button>
-              </Tooltip>
-              <Tooltip content="Reset Zoom (Cmd+0)">
-                <button
-                  className="toolbar-button zoom-display"
-                  onClick={onZoomReset}
-                  aria-label={`Zoom: ${zoomPercentage}%. Click to reset`}
-                >
-                  {zoomPercentage}%
-                </button>
-              </Tooltip>
-              <Tooltip content="Zoom In (Cmd++)">
-                <button
-                  className="toolbar-button"
-                  onClick={onZoomIn}
-                  disabled={zoomInDisabled}
-                  aria-label="Zoom in"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="M8 11h6" />
-                    <path d="M11 8v6" />
-                    <path d="M21 21l-4.35-4.35" />
-                  </svg>
-                </button>
-              </Tooltip>
-            </div>
-            <div className="toolbar-separator" />
-          </>
-        )}
+        <div className="toolbar-group zoom-controls">
+          <Tooltip content="Zoom Out (Cmd+-)">
+            <button
+              className="toolbar-button"
+              onClick={onZoomOut}
+              disabled={zoomOutDisabled}
+              aria-label="Zoom out"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="8" />
+                <path d="M8 11h6" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
+            </button>
+          </Tooltip>
+          <Tooltip content="Reset Zoom (Cmd+0)">
+            <button
+              className="toolbar-button zoom-display"
+              onClick={onZoomReset}
+              aria-label={`Zoom: ${zoomPercentage}%. Click to reset`}
+            >
+              {zoomPercentage}%
+            </button>
+          </Tooltip>
+          <Tooltip content="Zoom In (Cmd++)">
+            <button
+              className="toolbar-button"
+              onClick={onZoomIn}
+              disabled={zoomInDisabled}
+              aria-label="Zoom in"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="8" />
+                <path d="M8 11h6" />
+                <path d="M11 8v6" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
+            </button>
+          </Tooltip>
+        </div>
+        <div className="toolbar-separator" />
         <div className="toolbar-group">
           <Tooltip content={autosize ? 'Auto-resize ON' : 'Auto-resize OFF'}>
             <button

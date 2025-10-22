@@ -1035,7 +1035,6 @@ function App() {
           onTabReorder={handleTabReorder}
           onTabDetach={handleTabDetach}
           onNew={handleNew}
-          onOpen={handleOpen}
         />
       </div>
       <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible' }}>
