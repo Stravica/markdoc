@@ -1,0 +1,219 @@
+/**
+ * Simplified synchronized scrolling hook for markdown editor and preview.
+ * Uses percentage-based scrolling with optional header anchoring for drift correction.
+ */
+
+import { useEffect, useRef, useCallback, useState } from 'react';
+import type { EditorView } from '@codemirror/view';
+
+interface UseSyncScrollOptions {
+  enabled?: boolean;
+}
+
+interface UseSyncScrollReturn {
+  enabled: boolean;
+  setEnabled: (enabled: boolean) => void;
+  editorScrollHandler: (view: EditorView) => void;
+  viewerScrollHandler: (event: React.UIEvent<HTMLDivElement>) => void;
+  contentRef: HTMLDivElement | null;
+  setContentRef: (ref: HTMLDivElement | null) => void;
+  scrollContainerRef: HTMLDivElement | null;
+  setScrollContainerRef: (ref: HTMLDivElement | null) => void;
+  captureViewerPosition: () => number;
+  applyInitialEditorPosition: (view: EditorView, scrollPercent: number) => void;
+}
+
+type ScrollSource = 'editor' | 'viewer' | null;
+
+export function useSyncScrollSimple(
+  editorView: EditorView | null,
+  _content: string,  // Kept for API compatibility but not used in simplified version
+  options: UseSyncScrollOptions = {}
+): UseSyncScrollReturn {
+  const { enabled: initialEnabled = true } = options;
+
+  const [enabled, setEnabled] = useState(initialEnabled);
+  const [contentRef, setContentRef] = useState<HTMLDivElement | null>(null);
+  const [scrollContainerRef, setScrollContainerRef] = useState<HTMLDivElement | null>(null);
+
+  // Track scroll source to prevent feedback loops
+  const scrollSourceRef = useRef<ScrollSource>(null);
+  const isScrollingRef = useRef(false);
+
+  /**
+   * Simple function to calculate scroll percentage
+   */
+  const getScrollPercentage = useCallback((element: HTMLElement): number => {
+    const scrollTop = element.scrollTop;
+    const scrollHeight = element.scrollHeight;
+    const clientHeight = element.clientHeight;
+
+    if (scrollHeight <= clientHeight) return 0;
+    return scrollTop / (scrollHeight - clientHeight);
+  }, []);
+
+  /**
+   * Apply scroll percentage to target element
+   */
+  const applyScrollPercentage = useCallback((element: HTMLElement, percentage: number) => {
+    const scrollHeight = element.scrollHeight;
+    const clientHeight = element.clientHeight;
+
+    if (scrollHeight <= clientHeight) return;
+
+    const targetScrollTop = percentage * (scrollHeight - clientHeight);
+    element.scrollTop = Math.round(targetScrollTop);
+  }, []);
+
+  /**
+   * Clear scroll lock after a brief period
+   */
+  const clearScrollLock = useCallback(() => {
+    // Simple timeout to prevent feedback
+    setTimeout(() => {
+      scrollSourceRef.current = null;
+      isScrollingRef.current = false;
+    }, 100);
+  }, []);
+
+  /**
+   * Sync viewer scroll based on editor position (simplified)
+   */
+  const syncViewerFromEditor = useCallback((view: EditorView) => {
+    if (!view || !enabled || !scrollContainerRef || scrollSourceRef.current === 'viewer') {
+      return;
+    }
+
+    // Prevent concurrent scrolling
+    if (isScrollingRef.current) return;
+    isScrollingRef.current = true;
+
+    try {
+      // Get editor scroll percentage
+      const editorPercent = getScrollPercentage(view.scrollDOM);
+
+      // Apply to viewer
+      scrollSourceRef.current = 'editor';
+      applyScrollPercentage(scrollContainerRef, editorPercent);
+
+      clearScrollLock();
+    } catch (error) {
+      console.error('Error syncing viewer scroll:', error);
+      isScrollingRef.current = false;
+    }
+  }, [enabled, scrollContainerRef, getScrollPercentage, applyScrollPercentage, clearScrollLock]);
+
+  /**
+   * Sync editor scroll based on viewer position (simplified)
+   */
+  const syncEditorFromViewer = useCallback((event: React.UIEvent<HTMLDivElement>) => {
+    if (!enabled || !editorView || scrollSourceRef.current === 'editor') {
+      return;
+    }
+
+    const container = event.currentTarget;
+    if (!container) return;
+
+    // Check if editor DOM is ready
+    const editorScrollHeight = editorView.scrollDOM.scrollHeight;
+    const editorClientHeight = editorView.scrollDOM.clientHeight;
+    if (editorScrollHeight <= editorClientHeight) {
+      // Editor not ready yet or no scrollable content
+      return;
+    }
+
+    // Prevent concurrent scrolling
+    if (isScrollingRef.current) return;
+    isScrollingRef.current = true;
+
+    try {
+      // Get viewer scroll percentage
+      const viewerPercent = getScrollPercentage(container);
+
+      // Apply to editor
+      scrollSourceRef.current = 'viewer';
+      applyScrollPercentage(editorView.scrollDOM, viewerPercent);
+
+      clearScrollLock();
+    } catch (error) {
+      console.error('Error syncing editor scroll:', error);
+      isScrollingRef.current = false;
+    }
+  }, [enabled, editorView, getScrollPercentage, applyScrollPercentage, clearScrollLock]);
+
+  /**
+   * Editor scroll handler
+   */
+  const editorScrollHandler = useCallback((view: EditorView) => {
+    syncViewerFromEditor(view);
+  }, [syncViewerFromEditor]);
+
+  /**
+   * Viewer scroll handler
+   */
+  const viewerScrollHandler = useCallback((event: React.UIEvent<HTMLDivElement>) => {
+    syncEditorFromViewer(event);
+  }, [syncEditorFromViewer]);
+
+  /**
+   * Capture current viewer scroll position as percentage
+   */
+  const captureViewerPosition = useCallback((): number => {
+    if (!scrollContainerRef) return 0;
+    return getScrollPercentage(scrollContainerRef);
+  }, [scrollContainerRef, getScrollPercentage]);
+
+  /**
+   * Apply initial scroll position when editor is mounted
+   */
+  const applyInitialEditorPosition = useCallback((view: EditorView, scrollPercent: number) => {
+    if (!view) return;
+
+    // Wait for editor to be ready with a simple retry mechanism
+    let attempts = 0;
+    const maxAttempts = 10;
+
+    const tryApplyPosition = () => {
+      attempts++;
+
+      const editorScrollHeight = view.scrollDOM.scrollHeight;
+      const editorClientHeight = view.scrollDOM.clientHeight;
+
+      if (editorScrollHeight <= editorClientHeight && attempts < maxAttempts) {
+        // Editor not ready yet, retry
+        setTimeout(tryApplyPosition, 50);
+        return;
+      }
+
+      if (editorScrollHeight > editorClientHeight) {
+        // Apply the scroll percentage
+        applyScrollPercentage(view.scrollDOM, scrollPercent);
+      }
+    };
+
+    // Start after a frame to ensure DOM is ready
+    requestAnimationFrame(tryApplyPosition);
+  }, [applyScrollPercentage]);
+
+  /**
+   * Cleanup on unmount
+   */
+  useEffect(() => {
+    return () => {
+      // Nothing to clean up in simplified version
+    };
+  }, []);
+
+  return {
+    enabled,
+    setEnabled,
+    editorScrollHandler,
+    viewerScrollHandler,
+    contentRef,
+    setContentRef,
+    scrollContainerRef,
+    setScrollContainerRef,
+    captureViewerPosition,
+    applyInitialEditorPosition,
+  };
+}

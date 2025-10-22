@@ -34,14 +34,14 @@ function App() {
   const [optimisticDirty, setOptimisticDirty] = useState<Set<DocumentId>>(new Set());
   const [optimisticContent, setOptimisticContent] = useState<Record<DocumentId, string>>({});
   const [recentFiles, setRecentFiles] = useState<string[]>([]);
-  const [scrollPositions, setScrollPositions] = useState<Record<DocumentId, { line: number; percent: number } | null>>({});
+  const [scrollPositions, setScrollPositions] = useState<Record<DocumentId, number | null>>({});
   const [menuReady, setMenuReady] = useState(false);
   const pendingMenuStateRef = useRef<{ documentOpen: boolean; hasUnsavedChanges: boolean } | null>(
     null,
   );
   const initializedRef = useRef(false);
   const isInitialMountRef = useRef(true);
-  const captureViewerPositionRef = useRef<(() => { line: number; percent: number } | null) | null>(null);
+  const captureViewerPositionRef = useRef<(() => number) | null>(null);
   const theme = useTheme();
   const [markdownTheme, setMarkdownTheme] = useMarkdownTheme();
 
@@ -637,12 +637,10 @@ function App() {
     // If switching from view to edit mode, capture the viewer position
     if (!currentEditMode && captureViewerPositionRef.current) {
       const position = captureViewerPositionRef.current();
-      if (position) {
-        setScrollPositions(prev => ({
-          ...prev,
-          [activeDocumentId]: position
-        }));
-      }
+      setScrollPositions(prev => ({
+        ...prev,
+        [activeDocumentId]: position
+      }));
     } else if (currentEditMode) {
       // Clear position when switching from edit to view mode
       setScrollPositions(prev => ({

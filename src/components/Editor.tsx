@@ -8,7 +8,7 @@ import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language';
 import { Viewer } from './Viewer';
-import { useSyncScroll } from '../hooks/useSyncScroll';
+import { useSyncScrollSimple } from '../hooks/useSyncScrollSimple';
 import { useZoom } from '../hooks/useZoom';
 
 interface EditorProps {
@@ -18,7 +18,7 @@ interface EditorProps {
   markdownTheme: 'default' | 'cobalt' | 'sage';
   zoomLevel?: number;
   onZoomChange?: (zoom: number) => void;
-  initialScrollPosition?: { line: number; percent: number } | null;
+  initialScrollPosition?: number | null;
 }
 
 export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: externalZoomLevel, onZoomChange, initialScrollPosition }: EditorProps) {
@@ -54,10 +54,9 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
     setContentRef,
     setScrollContainerRef,
     applyInitialEditorPosition
-  } = useSyncScroll(
+  } = useSyncScrollSimple(
     viewRef.current,
-    content,
-    zoomLevel
+    content
   );
 
   // Store scroll handler in ref to avoid recreating extensions
@@ -152,7 +151,7 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
     viewRef.current.focus();
 
     // Apply initial scroll position if provided
-    if (initialScrollPosition) {
+    if (initialScrollPosition !== null && initialScrollPosition !== undefined) {
       applyInitialEditorPosition(viewRef.current, initialScrollPosition);
     }
 

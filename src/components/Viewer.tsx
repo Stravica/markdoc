@@ -3,7 +3,7 @@ import MarkdownIt from 'markdown-it';
 import DOMPurify from 'isomorphic-dompurify';
 import Prism from 'prismjs';
 import { markdownLinePlugin } from '../utils/markdownLinePlugin';
-import { useSyncScroll } from '../hooks/useSyncScroll';
+import { useSyncScrollSimple } from '../hooks/useSyncScrollSimple';
 import 'prismjs/components/prism-javascript';
 import 'prismjs/components/prism-typescript';
 import 'prismjs/components/prism-jsx';
@@ -24,7 +24,7 @@ interface ViewerProps {
   contentRef?: (node: HTMLDivElement | null) => void;
   scrollContainerRef?: (node: HTMLDivElement | null) => void;
   onScroll?: (event: React.UIEvent<HTMLDivElement>) => void;
-  getCapturePositionCallback?: (fn: () => { line: number; percent: number } | null) => void;
+  getCapturePositionCallback?: (fn: () => number) => void;
 }
 
 // Configure markdown-it with custom fence renderer
@@ -108,10 +108,9 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
     captureViewerPosition,
     setContentRef: setSyncContentRef,
     setScrollContainerRef: setSyncScrollContainerRef
-  } = useSyncScroll(
+  } = useSyncScrollSimple(
     null, // No editor view in standalone mode
-    content,
-    1.0
+    content
   );
 
   // Provide capture callback to parent if requested
