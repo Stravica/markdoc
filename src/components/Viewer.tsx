@@ -103,22 +103,18 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   }>({ visible: false, text: '', element: null });
   const isWelcomeMessage = !content;
 
-  // Use sync scroll hook when getCapturePositionCallback is provided (standalone viewer mode)
-  const {
-    captureViewerPosition,
-    setContentRef: setSyncContentRef,
-    setScrollContainerRef: setSyncScrollContainerRef
-  } = useSyncScrollSimple(
+  // Only use sync scroll hook when getCapturePositionCallback is provided (standalone viewer mode)
+  const syncHook = getCapturePositionCallback ? useSyncScrollSimple(
     () => null, // No editor view in standalone mode
     content
-  );
+  ) : null;
 
   // Provide capture callback to parent if requested
   useEffect(() => {
-    if (getCapturePositionCallback) {
-      getCapturePositionCallback(captureViewerPosition);
+    if (getCapturePositionCallback && syncHook) {
+      getCapturePositionCallback(syncHook.captureViewerPosition);
     }
-  }, [getCapturePositionCallback, captureViewerPosition]);
+  }, [getCapturePositionCallback, syncHook]);
 
   // Combine internal and external refs for content
   const setContentRef = useCallback((node: HTMLDivElement | null) => {
@@ -126,11 +122,11 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
     if (contentRef) {
       contentRef(node);
     }
-    // Also set for sync scroll when in standalone mode
-    if (getCapturePositionCallback) {
-      setSyncContentRef(node);
+    // Also set for standalone sync scroll hook if present
+    if (syncHook) {
+      syncHook.setContentRef(node);
     }
-  }, [contentRef, getCapturePositionCallback, setSyncContentRef]);
+  }, [contentRef, syncHook]);
 
   // Combine internal and external refs for scroll container
   const setScrollContainerRef = useCallback((node: HTMLDivElement | null) => {
@@ -138,11 +134,11 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
     if (scrollContainerRef) {
       scrollContainerRef(node);
     }
-    // Also set for sync scroll when in standalone mode
-    if (getCapturePositionCallback) {
-      setSyncScrollContainerRef(node);
+    // Also set for standalone sync scroll hook if present
+    if (syncHook) {
+      syncHook.setScrollContainerRef(node);
     }
-  }, [scrollContainerRef, getCapturePositionCallback, setSyncScrollContainerRef]);
+  }, [scrollContainerRef, syncHook]);
 
   // Render markdown and apply syntax highlighting
   useEffect(() => {
