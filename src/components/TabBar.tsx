@@ -34,7 +34,7 @@ export function TabBar({
     setDragStartPos({ x: e.clientX, y: e.clientY });
     setWasDroppedOnTab(false);
     e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', index.toString());
+    e.dataTransfer.setData('application/x-markdoc-tab', index.toString());
   };
 
   const handleDragOver = (e: React.DragEvent, index: number) => {

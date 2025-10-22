@@ -6,6 +6,9 @@ import { WindowSize, WindowPreferences } from '../types';
 const DEFAULT_VIEWER_SIZE: WindowSize = { width: 850, height: 1100 };
 const DEFAULT_EDITOR_SIZE: WindowSize = { width: 1400, height: 900 };
 
+// Minimum height threshold to prevent collapse from dev tools
+const MIN_WINDOW_HEIGHT = 500;
+
 /**
  * Custom hook to handle automatic window resizing when switching between edit/view modes
  * @param editMode - Whether the window is in edit mode
@@ -75,31 +78,29 @@ export function useWindowResize(
       // Get current size
       const currentSize = await tauriWindow.innerSize();
       const currentHeight = currentSize.height;
-      const currentWidth = currentSize.width;
 
-      // Check if this is likely the initial window size from tauri.conf.json (1200x800)
-      const isInitialSize = currentWidth === 1200 && currentHeight === 800;
+      // Validate current height to prevent using unreliable values from dev tools
+      const isHeightReliable = currentHeight >= MIN_WINDOW_HEIGHT;
 
       if (windowPrefs.autosize) {
         const defaultSize = editMode ? DEFAULT_EDITOR_SIZE : DEFAULT_VIEWER_SIZE;
 
-        if (isInitialSize) {
-          // On initial load, apply full default dimensions
-          await applyWindowSize(defaultSize);
-        } else {
-          // After initial load, only change width to preserve user's height preference
-          await applyWindowSize({ width: defaultSize.width, height: currentHeight });
-        }
+        // When autosize is enabled, always use default dimensions
+        // Don't preserve height as it may be affected by dev tools
+        await applyWindowSize(defaultSize);
       } else {
         // When autosize is off, apply saved size for this mode
         const savedSize = editMode ? windowPrefs.editorSize : windowPrefs.viewerSize;
         if (savedSize) {
-          // Use saved width, keep current height
-          await applyWindowSize({ width: savedSize.width, height: currentHeight });
+          // Use saved width, and saved height (with fallback to current if reliable)
+          const height = savedSize.height || (isHeightReliable ? currentHeight : (editMode ? DEFAULT_EDITOR_SIZE.height : DEFAULT_VIEWER_SIZE.height));
+          await applyWindowSize({ width: savedSize.width, height });
         } else {
-          // First time in this mode without autosize, use default width with current height
-          const defaultWidth = editMode ? DEFAULT_EDITOR_SIZE.width : DEFAULT_VIEWER_SIZE.width;
-          await applyWindowSize({ width: defaultWidth, height: currentHeight });
+          // First time in this mode without autosize
+          const defaultSize = editMode ? DEFAULT_EDITOR_SIZE : DEFAULT_VIEWER_SIZE;
+          // Use default width and prefer current height if reliable, otherwise use default height
+          const height = isHeightReliable ? currentHeight : defaultSize.height;
+          await applyWindowSize({ width: defaultSize.width, height });
         }
       }
     };
@@ -124,13 +125,16 @@ export function useWindowResize(
           const tauriWindow = getCurrentWindow();
           const size = await tauriWindow.innerSize();
 
-          // Save the current size for the current mode
-          setWindowPrefs((prev: WindowPreferences) => ({
-            ...prev,
-            ...(editMode
-              ? { editorSize: { width: size.width, height: size.height } }
-              : { viewerSize: { width: size.width, height: size.height } }),
-          }));
+          // Only save if height is reliable (not affected by dev tools)
+          if (size.height >= MIN_WINDOW_HEIGHT) {
+            // Save the current size for the current mode
+            setWindowPrefs((prev: WindowPreferences) => ({
+              ...prev,
+              ...(editMode
+                ? { editorSize: { width: size.width, height: size.height } }
+                : { viewerSize: { width: size.width, height: size.height } }),
+            }));
+          }
         } catch (error) {
           console.error('Error tracking window size:', error);
         }

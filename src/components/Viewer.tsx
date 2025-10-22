@@ -246,7 +246,7 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
       className="h-screen overflow-auto bg-white dark:bg-gray-900"
       onScroll={onScroll}
     >
-      <div className={`max-w-4xl mx-auto px-8 py-12 theme-${theme}`}>
+      <div className={`max-w-4xl mx-auto px-8 py-4 theme-${theme}`}>
         <div
           ref={setContentRef}
           className={`markdown-body prose dark:prose-invert max-w-none ${isWelcomeMessage ? 'welcome-message' : ''}`}
