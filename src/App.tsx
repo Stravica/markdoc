@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
-import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
+import { readTextFile, writeTextFile, exists, BaseDirectory } from '@tauri-apps/plugin-fs';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
+import { resolveResource } from '@tauri-apps/api/path';
 import { Viewer } from './components/Viewer';
 import { Editor } from './components/Editor';
 import { PerTabToolbar } from './components/PerTabToolbar';
@@ -22,6 +23,10 @@ import './App.css';
 const RECENT_FILES_KEY = 'markdoc-recent-files';
 const MAX_RECENT_FILES = 10;
 const WINDOW_PREFS_KEY = 'markdoc-window-prefs';
+const WELCOME_FILE_KEY = 'markdoc-welcome-shown';
+
+// Get the welcome file path (will be resolved at runtime)
+let WELCOME_FILE_PATH: string | null = null;
 
 function App() {
   // Multi-document state
@@ -118,6 +123,36 @@ function App() {
             await invoke('set_active_document', { docId: docs[0].id });
             setActiveDocumentId(docs[0].id);
           }
+        }
+
+        // Check if we should show the welcome document
+        // Show welcome if: (1) first run (no stored recent files) OR (2) welcome not in recent files
+        const stored = localStorage.getItem(RECENT_FILES_KEY);
+        let shouldShowWelcome = false;
+
+        if (!stored) {
+          // First run - no recent files stored
+          shouldShowWelcome = true;
+        } else {
+          try {
+            const recentFilesList: string[] = JSON.parse(stored);
+            // Check if Welcome.md is in recent files
+            const hasWelcome = recentFilesList.some(path =>
+              path.endsWith('Welcome.md') || path.includes('Welcome.md')
+            );
+            shouldShowWelcome = !hasWelcome;
+          } catch (e) {
+            // If parsing fails, show welcome
+            shouldShowWelcome = true;
+          }
+        }
+
+        // Open welcome document if needed
+        if (shouldShowWelcome) {
+          // Small delay to ensure the UI is ready
+          setTimeout(() => {
+            void handleHelp();
+          }, 500);
         }
       } catch (error) {
         console.error('Failed to initialize documents:', error);
@@ -500,6 +535,28 @@ function App() {
 
   const handleOpen = useCallback(() => {
     void openFile();
+  }, [openFile]);
+
+  // Handle HELP - open welcome file
+  const handleHelp = useCallback(async () => {
+    try {
+      // Resolve the path to Welcome.md
+      if (!WELCOME_FILE_PATH) {
+        WELCOME_FILE_PATH = await resolveResource('Welcome.md');
+      }
+
+      // Open the welcome file
+      await openFile(WELCOME_FILE_PATH);
+    } catch (error) {
+      console.error('Error opening help file:', error);
+      // Fallback: Try to open from current directory (development mode)
+      try {
+        const devPath = 'Welcome.md';
+        await openFile(devPath);
+      } catch (fallbackError) {
+        console.error('Failed to open help file:', fallbackError);
+      }
+    }
   }, [openFile]);
 
   // Handle CLOSE - close active tab
@@ -1037,6 +1094,7 @@ function App() {
           onNew={handleNew}
           recentFiles={recentFiles}
           onSelectRecentFile={openFile}
+          onHelp={handleHelp}
         />
       </div>
       <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible' }}>

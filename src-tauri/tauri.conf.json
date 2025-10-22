@@ -41,6 +41,7 @@
             "core:webview:allow-webview-close",
             "core:webview:default",
             "core:menu:default",
+            "core:path:allow-resolve-resource",
             "dialog:allow-open",
             "dialog:allow-save",
             {
@@ -49,7 +50,8 @@
                 { "path": "$HOME/**" },
                 { "path": "$DOCUMENT/**" },
                 { "path": "$DESKTOP/**" },
-                { "path": "$DOWNLOAD/**" }
+                { "path": "$DOWNLOAD/**" },
+                { "path": "$RESOURCE/**" }
               ]
             },
             {
@@ -90,7 +92,8 @@
                 { "path": "$HOME/**" },
                 { "path": "$DOCUMENT/**" },
                 { "path": "$DESKTOP/**" },
-                { "path": "$DOWNLOAD/**" }
+                { "path": "$DOWNLOAD/**" },
+                { "path": "$RESOURCE/**" }
               ]
             },
             {
@@ -124,6 +127,9 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "resources": [
+      "../Welcome.md"
     ],
     "windows": {
       "webviewInstallMode": {
