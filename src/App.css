@@ -166,8 +166,20 @@ body {
 }
 
 .editor-pane {
-  overflow: auto;
+  overflow: hidden;
   position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Ensure CodeMirror fills the editor pane and handles its own scrolling */
+.editor-pane .cm-editor {
+  height: 100%;
+  overflow: hidden;
+}
+
+.editor-pane .cm-scroller {
+  overflow: auto !important;
 }
 
 @media (prefers-color-scheme: dark) {
