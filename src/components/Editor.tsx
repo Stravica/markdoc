@@ -105,11 +105,6 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
 
       // Handle scroll changes for synchronization (skip during initialization)
       if (!isInitializingRef.current && (update.geometryChanged || update.viewportChanged)) {
-        console.log('Editor update:', {
-          geometryChanged: update.geometryChanged,
-          viewportChanged: update.viewportChanged,
-          scrollTop: update.view.scrollDOM.scrollTop
-        });
         scrollHandlerRef.current(update.view);
       }
     }),
@@ -160,10 +155,9 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
       applyInitialEditorPosition(viewRef.current, initialScrollPosition);
     }
 
-    // Add direct scroll listener to scrollDOM
+    // Add direct scroll listener to scrollDOM for immediate responsiveness
     const handleScroll = () => {
       if (viewRef.current && !isInitializingRef.current) {
-        console.log('Direct scroll event on editor');
         scrollHandlerRef.current(viewRef.current);
       }
     };

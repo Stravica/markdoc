@@ -38,12 +38,10 @@ export function useSyncScrollSimple(
 
   // Simple ref setters without re-render
   const setContentRef = useCallback((ref: HTMLDivElement | null) => {
-    console.log('setContentRef called with:', !!ref);
     contentRefState.current = ref;
   }, []);
 
   const setScrollContainerRef = useCallback((ref: HTMLDivElement | null) => {
-    console.log('setScrollContainerRef called with:', !!ref);
     scrollContainerRefState.current = ref;
   }, []);
 
@@ -58,14 +56,6 @@ export function useSyncScrollSimple(
     const scrollTop = element.scrollTop;
     const scrollHeight = element.scrollHeight;
     const clientHeight = element.clientHeight;
-
-    console.log('getScrollPercentage:', {
-      element: element.className || element.tagName,
-      scrollTop,
-      scrollHeight,
-      clientHeight,
-      hasScroll: scrollHeight > clientHeight
-    });
 
     if (scrollHeight <= clientHeight) return 0;
     return scrollTop / (scrollHeight - clientHeight);
@@ -101,40 +91,17 @@ export function useSyncScrollSimple(
   const syncViewerFromEditor = useCallback((view: EditorView) => {
     const currentScrollContainerRef = scrollContainerRefState.current;
 
-    console.log('syncViewerFromEditor called', {
-      hasView: !!view,
-      enabled,
-      hasScrollContainerRef: !!currentScrollContainerRef,
-      scrollSource: scrollSourceRef.current,
-      isScrolling: isScrollingRef.current
-    });
-
     if (!view || !enabled || !currentScrollContainerRef || scrollSourceRef.current === 'viewer') {
-      console.log('syncViewerFromEditor early return');
       return;
     }
 
     // Prevent concurrent scrolling
-    if (isScrollingRef.current) {
-      console.log('syncViewerFromEditor: already scrolling');
-      return;
-    }
+    if (isScrollingRef.current) return;
     isScrollingRef.current = true;
 
     try {
-      // Debug: Check what scrollDOM actually is
-      console.log('Editor scrollDOM:', {
-        element: view.scrollDOM,
-        className: view.scrollDOM.className,
-        scrollTop: view.scrollDOM.scrollTop,
-        scrollHeight: view.scrollDOM.scrollHeight,
-        clientHeight: view.scrollDOM.clientHeight,
-        offsetHeight: view.scrollDOM.offsetHeight
-      });
-
       // Get editor scroll percentage
       const editorPercent = getScrollPercentage(view.scrollDOM);
-      console.log('Editor scroll percentage:', editorPercent);
 
       // Apply to viewer
       scrollSourceRef.current = 'editor';
