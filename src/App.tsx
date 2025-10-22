@@ -150,8 +150,34 @@ function App() {
         // Open welcome document if needed
         if (shouldShowWelcome) {
           // Small delay to ensure the UI is ready
-          setTimeout(() => {
-            void handleHelp();
+          setTimeout(async () => {
+            try {
+              // Resolve the path to Welcome.md
+              if (!WELCOME_FILE_PATH) {
+                WELCOME_FILE_PATH = await resolveResource('Welcome.md');
+              }
+
+              // Open the welcome file by reading it and creating a document
+              const content = await readTextFile(WELCOME_FILE_PATH);
+
+              // Create new document with welcome file content
+              const docId = await invoke<string>('create_document', {
+                content,
+                filePath: WELCOME_FILE_PATH,
+              });
+
+              // Mark as saved
+              const fileModifiedTime = Date.now();
+              await invoke('mark_document_saved', {
+                docId: docId,
+                timestamp: fileModifiedTime,
+              });
+
+              // Set as active
+              await invoke('set_active_document', { docId: docId });
+            } catch (error) {
+              console.error('Error opening welcome file on initialization:', error);
+            }
           }, 500);
         }
       } catch (error) {
