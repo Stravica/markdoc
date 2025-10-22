@@ -11,11 +11,12 @@ const MIN_WINDOW_HEIGHT = 500;
 
 /**
  * Custom hook to handle automatic window resizing when switching between edit/view modes
+ * and manage auto-scroll preferences
  * @param editMode - Whether the window is in edit mode
  * @param storageKey - localStorage key for persisting preferences
  * @param initialAutosize - Initial autosize preference (default: true)
  * @param inheritAutosize - If true, don't load autosize from localStorage (default: false)
- * @returns Object with windowPrefs state and handleToggleAutosize function
+ * @returns Object with windowPrefs state, handleToggleAutosize, and handleToggleAutoScroll functions
  */
 export function useWindowResize(
   editMode: boolean,
@@ -25,6 +26,7 @@ export function useWindowResize(
 ) {
   const [windowPrefs, setWindowPrefs] = useState<WindowPreferences>({
     autosize: initialAutosize,
+    autoScroll: true, // Default to enabled
     viewerSize: null,
     editorSize: null,
   });
@@ -39,6 +41,7 @@ export function useWindowResize(
         setWindowPrefs((prev) => ({
           // If inheritAutosize is true, keep the initial autosize value (don't load from localStorage)
           autosize: inheritAutosize ? prev.autosize : (prefs.autosize !== undefined ? prefs.autosize : prev.autosize),
+          autoScroll: prefs.autoScroll !== undefined ? prefs.autoScroll : prev.autoScroll,
           viewerSize: prefs.viewerSize || null,
           editorSize: prefs.editorSize || null,
         }));
@@ -160,8 +163,17 @@ export function useWindowResize(
     }));
   }, []);
 
+  // Toggle auto-scroll
+  const handleToggleAutoScroll = useCallback(() => {
+    setWindowPrefs((prev: WindowPreferences) => ({
+      ...prev,
+      autoScroll: !prev.autoScroll,
+    }));
+  }, []);
+
   return {
     windowPrefs,
     handleToggleAutosize,
+    handleToggleAutoScroll,
   };
 }

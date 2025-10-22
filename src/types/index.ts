@@ -12,6 +12,7 @@ export interface WindowSize {
 
 export interface WindowPreferences {
   autosize: boolean;
+  autoScroll: boolean;
   viewerSize: WindowSize | null;
   editorSize: WindowSize | null;
 }

@@ -76,7 +76,7 @@ function App() {
                             (activeDocumentId && optimisticDirty.has(activeDocumentId)) || false;
 
   // Use the window resize hook
-  const { windowPrefs, handleToggleAutosize } = useWindowResize(editMode, WINDOW_PREFS_KEY);
+  const { windowPrefs, handleToggleAutosize, handleToggleAutoScroll } = useWindowResize(editMode, WINDOW_PREFS_KEY);
 
   // Convert documents to TabInfo for TabBar
   const tabs: TabInfo[] = documents.map(doc => ({
@@ -1035,6 +1035,8 @@ function App() {
           onTabReorder={handleTabReorder}
           onTabDetach={handleTabDetach}
           onNew={handleNew}
+          recentFiles={recentFiles}
+          onSelectRecentFile={openFile}
         />
       </div>
       <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible' }}>
@@ -1042,6 +1044,7 @@ function App() {
           <PerTabToolbar
             editMode={editMode}
             autosize={windowPrefs.autosize}
+            autoScroll={windowPrefs.autoScroll}
             hasUnsavedChanges={hasUnsavedChanges}
             theme={markdownTheme}
             onSave={handleSave}
@@ -1055,6 +1058,7 @@ function App() {
             onZoomOut={handleZoomOut}
             onZoomReset={handleZoomReset}
             onToggleAutosize={handleToggleAutosize}
+            onToggleAutoScroll={handleToggleAutoScroll}
             onThemeChange={setMarkdownTheme}
           />
         )}
@@ -1069,6 +1073,7 @@ function App() {
             zoomLevel={zoomLevel}
             onZoomChange={handleZoomChange}
             initialScrollPosition={activeDocumentId ? scrollPositions[activeDocumentId] : null}
+            autoScrollEnabled={windowPrefs.autoScroll}
           />
         ) : (
           <Viewer

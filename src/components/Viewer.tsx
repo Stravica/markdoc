@@ -25,6 +25,8 @@ interface ViewerProps {
   scrollContainerRef?: (node: HTMLDivElement | null) => void;
   onScroll?: (event: React.UIEvent<HTMLDivElement>) => void;
   getCapturePositionCallback?: (fn: () => number) => void;
+  autoScrollEnabled?: boolean;
+  editorScrollToTop?: () => void;
 }
 
 // Configure markdown-it with custom fence renderer
@@ -93,7 +95,7 @@ md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
   `;
 };
 
-export function Viewer({ content, theme, contentRef, scrollContainerRef, onScroll, getCapturePositionCallback }: ViewerProps) {
+export function Viewer({ content, theme, contentRef, scrollContainerRef, onScroll, getCapturePositionCallback, autoScrollEnabled, editorScrollToTop }: ViewerProps) {
   const internalContentRef = useRef<HTMLDivElement>(null);
   const internalScrollContainerRef = useRef<HTMLDivElement>(null);
   const [tooltipState, setTooltipState] = useState<{
@@ -101,6 +103,7 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
     text: string;
     element: HTMLElement | null;
   }>({ visible: false, text: '', element: null });
+  const [showScrollToTop, setShowScrollToTop] = useState(false);
   const isWelcomeMessage = !content;
 
   // Only use sync scroll hook when getCapturePositionCallback is provided (standalone viewer mode)
@@ -240,11 +243,38 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
     }
   };
 
+  // Track scroll position to show/hide scroll-to-top button
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const target = event.currentTarget;
+    setShowScrollToTop(target.scrollTop > 200);
+
+    // Call parent's onScroll handler if provided
+    if (onScroll) {
+      onScroll(event);
+    }
+  };
+
+  // Handle scroll-to-top click
+  const handleScrollToTop = () => {
+    if (internalScrollContainerRef.current) {
+      internalScrollContainerRef.current.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      });
+    }
+
+    // If auto-scroll is enabled and editor callback is provided, scroll editor too
+    if (autoScrollEnabled && editorScrollToTop) {
+      editorScrollToTop();
+    }
+  };
+
   return (
     <div
       ref={setScrollContainerRef}
       className="h-screen overflow-auto bg-white dark:bg-gray-900"
-      onScroll={onScroll}
+      onScroll={handleScroll}
+      style={{ position: 'relative' }}
     >
       <div className={`max-w-4xl mx-auto px-8 py-4 theme-${theme}`}>
         <div
@@ -264,6 +294,19 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
         >
           {tooltipState.text}
         </div>
+      )}
+      {showScrollToTop && (
+        <button
+          className="scroll-to-top-button"
+          onClick={handleScrollToTop}
+          aria-label="Scroll to top"
+          title="Scroll to top"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="19" x2="12" y2="5" />
+            <polyline points="5 12 12 5 19 12" />
+          </svg>
+        </button>
       )}
     </div>
   );

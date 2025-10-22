@@ -19,9 +19,10 @@ interface EditorProps {
   zoomLevel?: number;
   onZoomChange?: (zoom: number) => void;
   initialScrollPosition?: number | null;
+  autoScrollEnabled?: boolean;
 }
 
-export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: externalZoomLevel, onZoomChange, initialScrollPosition }: EditorProps) {
+export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: externalZoomLevel, onZoomChange, initialScrollPosition, autoScrollEnabled = true }: EditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const updatingContentRef = useRef(false);
@@ -56,7 +57,8 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
     applyInitialEditorPosition
   } = useSyncScrollSimple(
     () => viewRef.current,  // Pass getter function instead of value
-    content
+    content,
+    { enabled: autoScrollEnabled }
   );
 
   // Store scroll handler in ref to avoid recreating extensions
@@ -276,6 +278,16 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
     }
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
+  // Scroll editor to top callback for Viewer's scroll-to-top button
+  const editorScrollToTop = useCallback(() => {
+    if (viewRef.current) {
+      viewRef.current.scrollDOM.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      });
+    }
+  }, []);
+
   return (
     <div ref={splitPaneRef} className="split-pane">
       <div
@@ -306,6 +318,8 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
           contentRef={setContentRef}
           scrollContainerRef={setScrollContainerRef}
           onScroll={viewerScrollHandler}
+          autoScrollEnabled={autoScrollEnabled}
+          editorScrollToTop={editorScrollToTop}
         />
       </div>
     </div>

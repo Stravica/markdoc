@@ -3,6 +3,7 @@ import { Tooltip } from './Tooltip';
 interface PerTabToolbarProps {
   editMode: boolean;
   autosize: boolean;
+  autoScroll: boolean;
   hasUnsavedChanges: boolean;
   theme: 'default' | 'cobalt' | 'sage';
   onSave: () => void;
@@ -12,6 +13,7 @@ interface PerTabToolbarProps {
   isDocumentOpen: boolean;
   onToggleMode: () => void;
   onToggleAutosize: () => void;
+  onToggleAutoScroll: () => void;
   onThemeChange: (theme: 'default' | 'cobalt' | 'sage') => void;
   zoomLevel: number;
   onZoomIn: () => void;
@@ -22,6 +24,7 @@ interface PerTabToolbarProps {
 export function PerTabToolbar({
   editMode,
   autosize,
+  autoScroll,
   hasUnsavedChanges,
   theme,
   onSave,
@@ -31,6 +34,7 @@ export function PerTabToolbar({
   isDocumentOpen,
   onToggleMode,
   onToggleAutosize,
+  onToggleAutoScroll,
   onThemeChange,
   zoomLevel,
   onZoomIn,
@@ -175,6 +179,19 @@ export function PerTabToolbar({
               </svg>
             </button>
           </Tooltip>
+          {editMode && (
+            <Tooltip content={autoScroll ? 'Auto-scroll ON' : 'Auto-scroll OFF'}>
+              <button
+                className={`toolbar-button ${autoScroll ? 'toolbar-button-active' : ''}`}
+                onClick={onToggleAutoScroll}
+                aria-label="Toggle auto-scroll"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 2v20M5 12l7-7 7 7" />
+                </svg>
+              </button>
+            </Tooltip>
+          )}
           <Tooltip content={editMode ? 'View Mode (Cmd+E)' : 'Edit Mode (Cmd+E)'}>
             <button
               className="toolbar-button"

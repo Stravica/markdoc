@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { DocumentId, TabInfo } from '../types';
 import { Tooltip } from './Tooltip';
+import { RecentFilesDropdown } from './RecentFilesDropdown';
 
 interface TabBarProps {
   tabs: TabInfo[];
@@ -10,6 +11,8 @@ interface TabBarProps {
   onTabReorder: (fromIndex: number, toIndex: number) => void;
   onTabDetach?: (tabId: DocumentId, x: number, y: number) => void;
   onNew: () => void;
+  recentFiles: string[];
+  onSelectRecentFile: (path: string) => void;
 }
 
 export function TabBar({
@@ -20,6 +23,8 @@ export function TabBar({
   onTabReorder,
   onTabDetach,
   onNew,
+  recentFiles,
+  onSelectRecentFile,
 }: TabBarProps) {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -144,6 +149,10 @@ export function TabBar({
               </svg>
             </button>
           </Tooltip>
+          <RecentFilesDropdown
+            recentFiles={recentFiles}
+            onSelectFile={onSelectRecentFile}
+          />
         </div>
       </div>
     </div>
