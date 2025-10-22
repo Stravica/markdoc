@@ -65,6 +65,56 @@ pub fn export_html(
     <style>{}</style>
     <style>{}</style>
     <style>{}</style>
+    <style>
+        /* Scroll to top button styles */
+        .scroll-to-top-button {{
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #ffffff;
+            border: 1px solid #d0d0d0;
+            border-radius: 50%;
+            color: #333;
+            cursor: pointer;
+            opacity: 0.4;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+            z-index: 1000;
+        }}
+
+        .scroll-to-top-button:hover {{
+            opacity: 1;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }}
+
+        .scroll-to-top-button:active {{
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }}
+
+        @media (prefers-color-scheme: dark) {{
+            .scroll-to-top-button {{
+                background-color: #2a2a2a;
+                border-color: #404040;
+                color: #e5e5e5;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            }}
+
+            .scroll-to-top-button:hover {{
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            }}
+
+            .scroll-to-top-button:active {{
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            }}
+        }}
+    </style>
     <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.0.0/dist/markdown-it.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
@@ -87,6 +137,12 @@ pub fn export_html(
         </select>
     </div>
     <div id="markdown-content" class="markdown-body theme-{}"></div>
+    <button id="scroll-to-top-button" class="scroll-to-top-button" style="display: none;" aria-label="Scroll to top" title="Scroll to top">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="19" x2="12" y2="5" />
+            <polyline points="5 12 12 5 19 12" />
+        </svg>
+    </button>
     <script>
         const markdownContent = `{}`;
 
@@ -143,6 +199,26 @@ pub fn export_html(
             const theme = e.target.value;
             body.setAttribute('data-theme', theme);
             content.className = 'markdown-body theme-' + theme;
+        }});
+
+        // Scroll to top button logic
+        const scrollToTopButton = document.getElementById('scroll-to-top-button');
+
+        // Track scroll position to show/hide button
+        window.addEventListener('scroll', () => {{
+            if (window.scrollY > 200) {{
+                scrollToTopButton.style.display = 'flex';
+            }} else {{
+                scrollToTopButton.style.display = 'none';
+            }}
+        }});
+
+        // Handle scroll to top on click
+        scrollToTopButton.addEventListener('click', () => {{
+            window.scrollTo({{
+                top: 0,
+                behavior: 'smooth'
+            }});
         }});
     </script>
 </body>
