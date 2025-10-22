@@ -26,7 +26,7 @@ interface UseSyncScrollReturn {
 type ScrollSource = 'editor' | 'viewer' | null;
 
 export function useSyncScrollSimple(
-  editorView: EditorView | null,
+  getEditorView: () => EditorView | null,  // Changed to getter function
   _content: string,  // Kept for API compatibility but not used in simplified version
   options: UseSyncScrollOptions = {}
 ): UseSyncScrollReturn {
@@ -107,6 +107,7 @@ export function useSyncScrollSimple(
    * Sync editor scroll based on viewer position (simplified)
    */
   const syncEditorFromViewer = useCallback((event: React.UIEvent<HTMLDivElement>) => {
+    const editorView = getEditorView();  // Get current editor view
     if (!enabled || !editorView || scrollSourceRef.current === 'editor') {
       return;
     }
@@ -139,7 +140,7 @@ export function useSyncScrollSimple(
       console.error('Error syncing editor scroll:', error);
       isScrollingRef.current = false;
     }
-  }, [enabled, editorView, getScrollPercentage, applyScrollPercentage, clearScrollLock]);
+  }, [enabled, getEditorView, getScrollPercentage, applyScrollPercentage, clearScrollLock]);
 
   /**
    * Editor scroll handler

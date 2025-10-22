@@ -55,7 +55,7 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
     setScrollContainerRef,
     applyInitialEditorPosition
   } = useSyncScrollSimple(
-    viewRef.current,
+    () => viewRef.current,  // Pass getter function instead of value
     content
   );
 

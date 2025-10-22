@@ -109,7 +109,7 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
     setContentRef: setSyncContentRef,
     setScrollContainerRef: setSyncScrollContainerRef
   } = useSyncScrollSimple(
-    null, // No editor view in standalone mode
+    () => null, // No editor view in standalone mode
     content
   );
 
