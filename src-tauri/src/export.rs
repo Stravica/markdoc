@@ -4,7 +4,6 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter};
-use headless_chrome::Browser;
 use headless_chrome::types::PrintToPdfOptions;
 
 #[derive(Clone, serde::Serialize)]

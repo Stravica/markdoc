@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import MarkdownIt from 'markdown-it';
 import DOMPurify from 'isomorphic-dompurify';
 import Prism from 'prismjs';
+import { markdownLinePlugin } from '../utils/markdownLinePlugin';
+import { useSyncScroll } from '../hooks/useSyncScroll';
 import 'prismjs/components/prism-javascript';
 import 'prismjs/components/prism-typescript';
 import 'prismjs/components/prism-jsx';
@@ -19,6 +21,10 @@ import { interceptLinksInContainer } from '../utils/linkHandler';
 interface ViewerProps {
   content: string;
   theme: 'default' | 'cobalt' | 'sage';
+  contentRef?: (node: HTMLDivElement | null) => void;
+  scrollContainerRef?: (node: HTMLDivElement | null) => void;
+  onScroll?: (event: React.UIEvent<HTMLDivElement>) => void;
+  getCapturePositionCallback?: (fn: () => { line: number; percent: number } | null) => void;
 }
 
 // Configure markdown-it with custom fence renderer
@@ -33,12 +39,16 @@ const md = new MarkdownIt({
   },
 });
 
+// Apply plugin to inject source-line attributes for scroll synchronization
+md.use(markdownLinePlugin);
+
 // Custom fence renderer for enhanced code blocks
 md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
   const token = tokens[idx];
   const info = token.info ? md.utils.escapeHtml(token.info.trim()) : '';
   const langName = info ? info.split(/\s+/g)[0] : '';
   const code = token.content;
+  const sourceLine = token.map ? token.map[0] + 1 : 0;
 
   // Language display name mapping
   const languageNames: Record<string, string> = {
@@ -68,7 +78,7 @@ md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
   const displayLang = languageNames[langName.toLowerCase()] || (langName || 'Text');
 
   return `
-    <div class="code-block-wrapper" data-language="${langName}">
+    <div class="code-block-wrapper" data-language="${langName}" data-source-line="${sourceLine}">
       <div class="code-block-header">
         <span class="code-language">${displayLang}</span>
         <button class="code-copy-btn" data-code="${md.utils.escapeHtml(code)}" aria-label="Copy code">
@@ -83,8 +93,9 @@ md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
   `;
 };
 
-export function Viewer({ content, theme }: ViewerProps) {
-  const viewerRef = useRef<HTMLDivElement>(null);
+export function Viewer({ content, theme, contentRef, scrollContainerRef, onScroll, getCapturePositionCallback }: ViewerProps) {
+  const internalContentRef = useRef<HTMLDivElement>(null);
+  const internalScrollContainerRef = useRef<HTMLDivElement>(null);
   const [tooltipState, setTooltipState] = useState<{
     visible: boolean;
     text: string;
@@ -92,9 +103,51 @@ export function Viewer({ content, theme }: ViewerProps) {
   }>({ visible: false, text: '', element: null });
   const isWelcomeMessage = !content;
 
+  // Use sync scroll hook when getCapturePositionCallback is provided (standalone viewer mode)
+  const {
+    captureViewerPosition,
+    setContentRef: setSyncContentRef,
+    setScrollContainerRef: setSyncScrollContainerRef
+  } = useSyncScroll(
+    null, // No editor view in standalone mode
+    content,
+    1.0
+  );
+
+  // Provide capture callback to parent if requested
+  useEffect(() => {
+    if (getCapturePositionCallback) {
+      getCapturePositionCallback(captureViewerPosition);
+    }
+  }, [getCapturePositionCallback, captureViewerPosition]);
+
+  // Combine internal and external refs for content
+  const setContentRef = useCallback((node: HTMLDivElement | null) => {
+    internalContentRef.current = node;
+    if (contentRef) {
+      contentRef(node);
+    }
+    // Also set for sync scroll when in standalone mode
+    if (getCapturePositionCallback) {
+      setSyncContentRef(node);
+    }
+  }, [contentRef, getCapturePositionCallback, setSyncContentRef]);
+
+  // Combine internal and external refs for scroll container
+  const setScrollContainerRef = useCallback((node: HTMLDivElement | null) => {
+    internalScrollContainerRef.current = node;
+    if (scrollContainerRef) {
+      scrollContainerRef(node);
+    }
+    // Also set for sync scroll when in standalone mode
+    if (getCapturePositionCallback) {
+      setSyncScrollContainerRef(node);
+    }
+  }, [scrollContainerRef, getCapturePositionCallback, setSyncScrollContainerRef]);
+
   // Render markdown and apply syntax highlighting
   useEffect(() => {
-    if (viewerRef.current) {
+    if (internalContentRef.current) {
       const rendered = md.render(
         content || '# Welcome to MarkDoc\n\nStart by opening a file or creating a new one.'
       );
@@ -117,23 +170,23 @@ export function Viewer({ content, theme }: ViewerProps) {
           'href', 'title', 'target', 'rel',
           'class', 'id',
           'src', 'alt', 'width', 'height',
-          'data-language', 'data-code', 'aria-label',
-          'viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+          'data-language', 'data-code', 'data-source-line', 'aria-label',
+          'viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-liejoin',
           'x', 'y', 'rx', 'd',
         ],
         ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
       });
 
-      viewerRef.current.innerHTML = sanitized;
+      internalContentRef.current.innerHTML = sanitized;
 
       // Apply Prism syntax highlighting to all code blocks
-      const codeBlocks = viewerRef.current.querySelectorAll('pre code[class*="language-"]');
+      const codeBlocks = internalContentRef.current.querySelectorAll('pre code[class*="language-"]');
       codeBlocks.forEach((block) => {
         Prism.highlightElement(block as HTMLElement);
       });
 
       // Attach copy button handlers
-      const copyButtons = viewerRef.current.querySelectorAll('.code-copy-btn');
+      const copyButtons = internalContentRef.current.querySelectorAll('.code-copy-btn');
       copyButtons.forEach((button) => {
         const codeContent = button.getAttribute('data-code') || '';
 
@@ -143,12 +196,12 @@ export function Viewer({ content, theme }: ViewerProps) {
       });
 
       // Set up link interception for security
-      const cleanupLinks = interceptLinksInContainer(viewerRef.current);
+      const cleanupLinks = interceptLinksInContainer(internalContentRef.current);
 
       // Cleanup function
       return () => {
-        if (viewerRef.current) {
-          const copyButtons = viewerRef.current.querySelectorAll('.code-copy-btn');
+        if (internalContentRef.current) {
+          const copyButtons = internalContentRef.current.querySelectorAll('.code-copy-btn');
           copyButtons.forEach((button) => {
             button.removeEventListener('mouseenter', handleCopyButtonHover);
             button.removeEventListener('mouseleave', handleCopyButtonLeave);
@@ -160,7 +213,7 @@ export function Viewer({ content, theme }: ViewerProps) {
       };
     }
 
-    // Cleanup function (if viewerRef.current is null)
+    // Cleanup function (if internalContentRef.current is null)
     return () => {};
   }, [content]);
 
@@ -193,10 +246,14 @@ export function Viewer({ content, theme }: ViewerProps) {
   };
 
   return (
-    <div className="h-screen overflow-auto bg-white dark:bg-gray-900">
+    <div
+      ref={setScrollContainerRef}
+      className="h-screen overflow-auto bg-white dark:bg-gray-900"
+      onScroll={onScroll}
+    >
       <div className={`max-w-4xl mx-auto px-8 py-12 theme-${theme}`}>
         <div
-          ref={viewerRef}
+          ref={setContentRef}
           className={`markdown-body prose dark:prose-invert max-w-none ${isWelcomeMessage ? 'welcome-message' : ''}`}
         />
       </div>

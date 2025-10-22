@@ -13,6 +13,10 @@ interface PerTabToolbarProps {
   onToggleMode: () => void;
   onToggleAutosize: () => void;
   onThemeChange: (theme: 'default' | 'cobalt' | 'sage') => void;
+  zoomLevel: number;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onZoomReset: () => void;
 }
 
 export function PerTabToolbar({
@@ -28,8 +32,15 @@ export function PerTabToolbar({
   onToggleMode,
   onToggleAutosize,
   onThemeChange,
+  zoomLevel,
+  onZoomIn,
+  onZoomOut,
+  onZoomReset,
 }: PerTabToolbarProps) {
   const saveDisabled = !hasUnsavedChanges;
+  const zoomPercentage = Math.round(zoomLevel * 100);
+  const zoomInDisabled = zoomLevel >= 3.0;
+  const zoomOutDisabled = zoomLevel <= 0.5;
 
   const handleThemeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     onThemeChange(e.target.value as 'default' | 'cobalt' | 'sage');
@@ -117,6 +128,51 @@ export function PerTabToolbar({
         )}
       </div>
       <div className="toolbar-right">
+        {editMode && (
+          <>
+            <div className="toolbar-group zoom-controls">
+              <Tooltip content="Zoom Out (Cmd+-)">
+                <button
+                  className="toolbar-button"
+                  onClick={onZoomOut}
+                  disabled={zoomOutDisabled}
+                  aria-label="Zoom out"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="M8 11h6" />
+                    <path d="M21 21l-4.35-4.35" />
+                  </svg>
+                </button>
+              </Tooltip>
+              <Tooltip content="Reset Zoom (Cmd+0)">
+                <button
+                  className="toolbar-button zoom-display"
+                  onClick={onZoomReset}
+                  aria-label={`Zoom: ${zoomPercentage}%. Click to reset`}
+                >
+                  {zoomPercentage}%
+                </button>
+              </Tooltip>
+              <Tooltip content="Zoom In (Cmd++)">
+                <button
+                  className="toolbar-button"
+                  onClick={onZoomIn}
+                  disabled={zoomInDisabled}
+                  aria-label="Zoom in"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="M8 11h6" />
+                    <path d="M11 8v6" />
+                    <path d="M21 21l-4.35-4.35" />
+                  </svg>
+                </button>
+              </Tooltip>
+            </div>
+            <div className="toolbar-separator" />
+          </>
+        )}
         <div className="toolbar-group">
           <Tooltip content={autosize ? 'Auto-resize ON' : 'Auto-resize OFF'}>
             <button

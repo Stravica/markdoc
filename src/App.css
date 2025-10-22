@@ -200,6 +200,28 @@ body {
 
 .preview-pane {
   overflow: auto;
+  /* Zoom applied to markdown-body via CSS variable */
+}
+
+.preview-pane .markdown-body {
+  font-size: calc(16px * var(--viewer-zoom, 1));
+  line-height: 1.6;
+}
+
+.preview-pane .markdown-body h1 {
+  font-size: calc(2em * var(--viewer-zoom, 1) / var(--viewer-zoom, 1)); /* Keep relative to body */
+}
+
+.preview-pane .markdown-body h2 {
+  font-size: calc(1.5em * var(--viewer-zoom, 1) / var(--viewer-zoom, 1)); /* Keep relative to body */
+}
+
+.preview-pane .markdown-body h3 {
+  font-size: calc(1.25em * var(--viewer-zoom, 1) / var(--viewer-zoom, 1)); /* Keep relative to body */
+}
+
+.preview-pane .markdown-body code {
+  font-size: calc(0.875em * var(--viewer-zoom, 1) / var(--viewer-zoom, 1)); /* Keep relative to body */
 }
 
 /* Fullscreen viewer */
@@ -784,6 +806,31 @@ body {
 .tab-toolbar .toolbar-button svg {
   width: 16px;
   height: 16px;
+}
+
+/* Zoom controls styling */
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.zoom-display {
+  min-width: 52px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.zoom-display:hover:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  .zoom-display:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
 }
 
 /* Detached window toolbar styling */

@@ -30,15 +30,18 @@ function App() {
 
   // Track edit mode per document
   const [editModes, setEditModes] = useState<Record<DocumentId, boolean>>({});
+  const [zoomLevels, setZoomLevels] = useState<Record<DocumentId, number>>({});
   const [optimisticDirty, setOptimisticDirty] = useState<Set<DocumentId>>(new Set());
   const [optimisticContent, setOptimisticContent] = useState<Record<DocumentId, string>>({});
   const [recentFiles, setRecentFiles] = useState<string[]>([]);
+  const [scrollPositions, setScrollPositions] = useState<Record<DocumentId, { line: number; percent: number } | null>>({});
   const [menuReady, setMenuReady] = useState(false);
   const pendingMenuStateRef = useRef<{ documentOpen: boolean; hasUnsavedChanges: boolean } | null>(
     null,
   );
   const initializedRef = useRef(false);
   const isInitialMountRef = useRef(true);
+  const captureViewerPositionRef = useRef<(() => { line: number; percent: number } | null) | null>(null);
   const theme = useTheme();
   const [markdownTheme, setMarkdownTheme] = useMarkdownTheme();
 
@@ -64,6 +67,9 @@ function App() {
 
   // Get edit mode for active document (default to false)
   const editMode = activeDocumentId ? (editModes[activeDocumentId] ?? false) : false;
+
+  // Get zoom level for active document (default to 1.0)
+  const zoomLevel = activeDocumentId ? (zoomLevels[activeDocumentId] ?? 1.0) : 1.0;
 
   // Compute dirty state (checking both backend state and optimistic state)
   const hasUnsavedChanges = activeDocument?.has_unsaved_changes ||
@@ -625,11 +631,62 @@ function App() {
   // Handle toggle mode for active document
   const handleToggleMode = useCallback(() => {
     if (!activeDocumentId) return;
+
+    const currentEditMode = editModes[activeDocumentId] || false;
+
+    // If switching from view to edit mode, capture the viewer position
+    if (!currentEditMode && captureViewerPositionRef.current) {
+      const position = captureViewerPositionRef.current();
+      if (position) {
+        setScrollPositions(prev => ({
+          ...prev,
+          [activeDocumentId]: position
+        }));
+      }
+    } else if (currentEditMode) {
+      // Clear position when switching from edit to view mode
+      setScrollPositions(prev => ({
+        ...prev,
+        [activeDocumentId]: null
+      }));
+    }
+
     setEditModes(prev => ({
       ...prev,
       [activeDocumentId]: !prev[activeDocumentId]
     }));
+  }, [activeDocumentId, editModes]);
+
+  // Handle zoom change for active document
+  const handleZoomChange = useCallback((newZoom: number) => {
+    if (!activeDocumentId) return;
+    setZoomLevels(prev => ({
+      ...prev,
+      [activeDocumentId]: newZoom
+    }));
   }, [activeDocumentId]);
+
+  // Handle zoom in
+  const handleZoomIn = useCallback(() => {
+    if (!activeDocumentId) return;
+    const currentZoom = zoomLevels[activeDocumentId] ?? 1.0;
+    const newZoom = Math.min(3.0, Math.round((currentZoom + 0.1) * 10) / 10);
+    handleZoomChange(newZoom);
+  }, [activeDocumentId, zoomLevels, handleZoomChange]);
+
+  // Handle zoom out
+  const handleZoomOut = useCallback(() => {
+    if (!activeDocumentId) return;
+    const currentZoom = zoomLevels[activeDocumentId] ?? 1.0;
+    const newZoom = Math.max(0.5, Math.round((currentZoom - 0.1) * 10) / 10);
+    handleZoomChange(newZoom);
+  }, [activeDocumentId, zoomLevels, handleZoomChange]);
+
+  // Handle zoom reset
+  const handleZoomReset = useCallback(() => {
+    if (!activeDocumentId) return;
+    handleZoomChange(1.0);
+  }, [activeDocumentId, handleZoomChange]);
 
   // Handle HTML export
   const handleExportHtml = useCallback(async () => {
@@ -996,6 +1053,10 @@ function App() {
             onExportPdf={handleExportPdf}
             isDocumentOpen={isDocumentOpen}
             onToggleMode={handleToggleMode}
+            zoomLevel={zoomLevel}
+            onZoomIn={handleZoomIn}
+            onZoomOut={handleZoomOut}
+            onZoomReset={handleZoomReset}
             onToggleAutosize={handleToggleAutosize}
             onThemeChange={setMarkdownTheme}
           />
@@ -1008,9 +1069,16 @@ function App() {
             onChange={handleContentChange}
             theme={theme}
             markdownTheme={markdownTheme}
+            zoomLevel={zoomLevel}
+            onZoomChange={handleZoomChange}
+            initialScrollPosition={activeDocumentId ? scrollPositions[activeDocumentId] : null}
           />
         ) : (
-          <Viewer content={activeDocument?.content || ''} theme={markdownTheme} />
+          <Viewer
+            content={activeDocument?.content || ''}
+            theme={markdownTheme}
+            getCapturePositionCallback={(fn) => { captureViewerPositionRef.current = fn; }}
+          />
         )}
       </div>
       <Footer

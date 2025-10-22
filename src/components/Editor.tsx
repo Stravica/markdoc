@@ -8,31 +8,66 @@ import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language';
 import { Viewer } from './Viewer';
+import { useSyncScroll } from '../hooks/useSyncScroll';
+import { useZoom } from '../hooks/useZoom';
 
 interface EditorProps {
   content: string;
   onChange: (value: string) => void;
   theme: 'light' | 'dark';
   markdownTheme: 'default' | 'cobalt' | 'sage';
+  zoomLevel?: number;
+  onZoomChange?: (zoom: number) => void;
+  initialScrollPosition?: { line: number; percent: number } | null;
 }
 
-export function Editor({ content, onChange, theme, markdownTheme }: EditorProps) {
+export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: externalZoomLevel, onZoomChange, initialScrollPosition }: EditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const updatingContentRef = useRef(false);
   const splitPaneRef = useRef<HTMLDivElement>(null);
+  const previewPaneRef = useRef<HTMLDivElement>(null);
   const [splitPosition, setSplitPosition] = useState(50); // Percentage
   const [isDragging, setIsDragging] = useState(false);
   const [localContent, setLocalContent] = useState(content);
 
-  // Create a compartment for theme to enable dynamic reconfiguration
+  // Create compartments for theme and zoom to enable dynamic reconfiguration
   const themeCompartment = useMemo(() => new Compartment(), []);
+  const zoomCompartment = useMemo(() => new Compartment(), []);
+
+  // Initialize zoom hook
+  const { zoomLevel, setZoomLevel } = useZoom({
+    initialZoom: externalZoomLevel || 1.0,
+    onZoomChange,
+  });
 
   // Stable onChange reference to avoid recreating extensions
   const onChangeRef = useRef(onChange);
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+
+  // Initialize scroll sync hook (after refs are defined)
+  const {
+    editorScrollHandler,
+    viewerScrollHandler,
+    setContentRef,
+    setScrollContainerRef,
+    applyInitialEditorPosition
+  } = useSyncScroll(
+    viewRef.current,
+    content,
+    zoomLevel
+  );
+
+  // Store scroll handler in ref to avoid recreating extensions
+  const scrollHandlerRef = useRef(editorScrollHandler);
+  useEffect(() => {
+    scrollHandlerRef.current = editorScrollHandler;
+  }, [editorScrollHandler]);
+
+  // Track if editor is initializing to prevent premature scroll sync
+  const isInitializingRef = useRef(true);
 
   // Build extensions array (memoized to avoid recreating on every render)
   const baseExtensions = useMemo(() => [
@@ -62,23 +97,49 @@ export function Editor({ content, onChange, theme, markdownTheme }: EditorProps)
     markdown(),
     EditorView.lineWrapping,
     EditorView.updateListener.of((update) => {
+      // Handle content changes
       if (update.docChanged && !updatingContentRef.current) {
         const newContent = update.state.doc.toString();
         setLocalContent(newContent);
         onChangeRef.current(newContent);
       }
+
+      // Handle scroll changes for synchronization (skip during initialization)
+      if (!isInitializingRef.current && (update.geometryChanged || update.viewportChanged)) {
+        scrollHandlerRef.current(update.view);
+      }
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   ], []);
+
+  // Create zoom extension theme
+  const createZoomExtension = useCallback((zoom: number) => {
+    return EditorView.theme({
+      '&': {
+        fontSize: `${14 * zoom}px`,
+      },
+      '.cm-content': {
+        fontSize: `${14 * zoom}px`,
+      },
+      '.cm-gutters': {
+        fontSize: `${13 * zoom}px`,
+      },
+    });
+  }, []);
 
   // Initialize editor
   useEffect(() => {
     if (!editorRef.current || viewRef.current) return;
+
+    // Set initializing flag
+    isInitializingRef.current = true;
 
     const startState = EditorState.create({
       doc: content,
       extensions: [
         ...baseExtensions,
         themeCompartment.of(theme === 'dark' ? oneDark : []),
+        zoomCompartment.of(createZoomExtension(zoomLevel)),
       ],
     });
 
@@ -90,13 +151,39 @@ export function Editor({ content, onChange, theme, markdownTheme }: EditorProps)
     // Auto-focus the editor
     viewRef.current.focus();
 
+    // Apply initial scroll position if provided
+    if (initialScrollPosition) {
+      applyInitialEditorPosition(viewRef.current, initialScrollPosition);
+    }
+
+    // Clear initializing flag after a short delay to allow position to be applied
+    setTimeout(() => {
+      isInitializingRef.current = false;
+    }, 500);
+
     return () => {
       if (viewRef.current) {
         viewRef.current.destroy();
         viewRef.current = null;
       }
     };
-  }, [baseExtensions, themeCompartment]);
+  }, [baseExtensions, themeCompartment, zoomCompartment, zoomLevel, createZoomExtension, initialScrollPosition, applyInitialEditorPosition]);
+
+  // Update zoom dynamically without losing state
+  useEffect(() => {
+    if (viewRef.current) {
+      viewRef.current.dispatch({
+        effects: zoomCompartment.reconfigure(createZoomExtension(zoomLevel)),
+      });
+    }
+  }, [zoomLevel, zoomCompartment, createZoomExtension]);
+
+  // Sync external zoom level changes
+  useEffect(() => {
+    if (externalZoomLevel !== undefined && externalZoomLevel !== zoomLevel) {
+      setZoomLevel(externalZoomLevel);
+    }
+  }, [externalZoomLevel, zoomLevel, setZoomLevel]);
 
   // Update content when it changes externally (preserve cursor position)
   useEffect(() => {
@@ -183,7 +270,13 @@ export function Editor({ content, onChange, theme, markdownTheme }: EditorProps)
 
   return (
     <div ref={splitPaneRef} className="split-pane">
-      <div className="editor-pane" style={{ width: `${splitPosition}%` }}>
+      <div
+        className="editor-pane"
+        style={{
+          width: `${splitPosition}%`,
+          '--editor-zoom': zoomLevel,
+        } as React.CSSProperties}
+      >
         <div ref={editorRef} className="h-full" />
       </div>
       <div
@@ -191,8 +284,21 @@ export function Editor({ content, onChange, theme, markdownTheme }: EditorProps)
         onMouseDown={handleMouseDown}
         style={{ cursor: isDragging ? 'col-resize' : 'col-resize' }}
       />
-      <div className="preview-pane" style={{ width: `${100 - splitPosition}%` }}>
-        <Viewer content={localContent} theme={markdownTheme} />
+      <div
+        ref={previewPaneRef}
+        className="preview-pane"
+        style={{
+          width: `${100 - splitPosition}%`,
+          '--viewer-zoom': zoomLevel,
+        } as React.CSSProperties}
+      >
+        <Viewer
+          content={localContent}
+          theme={markdownTheme}
+          contentRef={setContentRef}
+          scrollContainerRef={setScrollContainerRef}
+          onScroll={viewerScrollHandler}
+        />
       </div>
     </div>
   );
