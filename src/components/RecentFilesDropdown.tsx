@@ -36,9 +36,12 @@ export function RecentFilesDropdown({
     };
   }, [isOpen]);
 
-  const handleToggle = () => {
+  const handleToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (!disabled) {
-      setIsOpen(!isOpen);
+      const newState = !isOpen;
+      console.log('Recent files dropdown toggled. isOpen:', isOpen, '-> New state:', newState, 'Recent files count:', recentFiles.length);
+      setIsOpen(newState);
     }
   };
 
@@ -51,6 +54,8 @@ export function RecentFilesDropdown({
     return path.split('/').pop() || path.split('\\').pop() || path;
   };
 
+  console.log('RecentFilesDropdown render - isOpen:', isOpen, 'recentFiles:', recentFiles);
+
   return (
     <div className="recent-files-dropdown" ref={dropdownRef}>
       <Tooltip content="Recent Files">
@@ -61,14 +66,14 @@ export function RecentFilesDropdown({
           aria-label="Recent Files"
           aria-expanded={isOpen}
         >
-          <svg width="8" height="5" viewBox="0 0 10 6" fill="none" className="recent-files-caret">
-            <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className="recent-files-caret">
+            <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
       </Tooltip>
 
       {isOpen && (
-        <div className="recent-files-popup">
+        <div className="recent-files-popup" onClick={(e) => e.stopPropagation()}>
           {recentFiles.length === 0 ? (
             <div className="recent-file-item recent-file-empty">
               No recent files

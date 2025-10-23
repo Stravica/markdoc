@@ -1604,14 +1604,21 @@ body {
 .recent-files-button {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding-right: 8px;
+  justify-content: center;
   min-width: auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
 }
 
 .recent-files-caret {
   flex-shrink: 0;
-  transition: transform 0.2s ease;
+  opacity: 0.7;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.recent-files-button:hover .recent-files-caret {
+  opacity: 1;
 }
 
 .recent-files-popup {
