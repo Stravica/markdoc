@@ -663,6 +663,12 @@ function App() {
           return rest;
         });
 
+        // Fetch the updated document to ensure UI reflects the new file path
+        const updatedDoc = await invoke<Document>('get_document', { docId: activeDocument.id });
+        setDocuments(prev => prev.map(doc =>
+          doc.id === activeDocument.id ? updatedDoc : doc
+        ));
+
         addToRecentFiles(selected);
       }
     } catch (error) {
