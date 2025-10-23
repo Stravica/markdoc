@@ -14,7 +14,7 @@ export function RecentFilesDropdown({
   disabled = false,
 }: RecentFilesDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [popupPosition, setPopupPosition] = useState({ top: 0, left: 0 });
+  const [popupPosition, setPopupPosition] = useState({ top: 0, right: 0 });
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -24,7 +24,7 @@ export function RecentFilesDropdown({
       const rect = buttonRef.current.getBoundingClientRect();
       setPopupPosition({
         top: rect.bottom + 4,
-        left: rect.left,
+        right: window.innerWidth - rect.right, // Right-align the popup with the button
       });
     }
   }, [isOpen]);
@@ -82,7 +82,7 @@ export function RecentFilesDropdown({
       style={{
         position: 'fixed',
         top: `${popupPosition.top}px`,
-        left: `${popupPosition.left}px`,
+        right: `${popupPosition.right}px`,
       }}
       onClick={(e) => e.stopPropagation()}
     >
