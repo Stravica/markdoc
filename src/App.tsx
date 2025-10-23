@@ -81,12 +81,22 @@ function App() {
   const { windowPrefs, handleToggleAutosize, handleToggleAutoScroll } = useWindowResize(editMode, WINDOW_PREFS_KEY);
 
   // Convert documents to TabInfo for TabBar
-  const tabs: TabInfo[] = documents.map(doc => ({
-    id: doc.id,
-    title: doc.file_path ? (doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled') : 'Untitled',
-    isDirty: doc.has_unsaved_changes || optimisticDirty.has(doc.id),
-    isActive: doc.id === activeDocumentId,
-  }));
+  const tabs: TabInfo[] = documents.map(doc => {
+    let title = 'Untitled';
+    if (doc.file_path) {
+      title = doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled';
+    } else if (doc.content.startsWith('# Welcome to MarkDoc')) {
+      // Special case: welcome document
+      title = 'Welcome';
+    }
+
+    return {
+      id: doc.id,
+      title,
+      isDirty: doc.has_unsaved_changes || optimisticDirty.has(doc.id),
+      isActive: doc.id === activeDocumentId,
+    };
+  });
 
   // Initialize: Load first document or create empty one
   useEffect(() => {
