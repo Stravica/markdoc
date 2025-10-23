@@ -10,17 +10,28 @@ use tauri::{
 
 #[derive(Clone)]
 struct MenuHandles {
+    app_settings: MenuItem<Wry>,
     file_close: MenuItem<Wry>,
     file_save: MenuItem<Wry>,
     file_save_as: MenuItem<Wry>,
     file_export_html: MenuItem<Wry>,
     file_export_pdf: MenuItem<Wry>,
     toggle_mode: MenuItem<Wry>,
+    zoom_in: MenuItem<Wry>,
+    zoom_out: MenuItem<Wry>,
+    zoom_reset: MenuItem<Wry>,
+    theme_default: MenuItem<Wry>,
+    theme_cobalt: MenuItem<Wry>,
+    theme_sage: MenuItem<Wry>,
+    help_user_guide: MenuItem<Wry>,
     recent_files: Submenu<Wry>,
     window_list: Submenu<Wry>,
+    app_menu: Submenu<Wry>,
     file_menu: Submenu<Wry>,
     edit_menu: Submenu<Wry>,
+    view_menu: Submenu<Wry>,
     window_menu: Submenu<Wry>,
+    help_menu: Submenu<Wry>,
 }
 
 #[derive(Default)]
@@ -66,12 +77,20 @@ fn update_menu_state(
             .as_ref()
             .ok_or_else(|| "Menu handles not initialised".to_string())?;
         match itemId.as_str() {
+            "app_settings" => handles.app_settings.clone(),
             "file_close" => handles.file_close.clone(),
             "file_save" => handles.file_save.clone(),
             "file_save_as" => handles.file_save_as.clone(),
             "file_export_html" => handles.file_export_html.clone(),
             "file_export_pdf" => handles.file_export_pdf.clone(),
             "toggle_mode" => handles.toggle_mode.clone(),
+            "zoom_in" => handles.zoom_in.clone(),
+            "zoom_out" => handles.zoom_out.clone(),
+            "zoom_reset" => handles.zoom_reset.clone(),
+            "theme_default" => handles.theme_default.clone(),
+            "theme_cobalt" => handles.theme_cobalt.clone(),
+            "theme_sage" => handles.theme_sage.clone(),
+            "help_user_guide" => handles.help_user_guide.clone(),
             _ => return Err(format!("Unknown menu item id {}", itemId)),
         }
     };
@@ -261,7 +280,7 @@ fn set_edit_menu_visible(
     state: State<ManagedMenuState>,
     visible: bool,
 ) -> Result<(), String> {
-    let (file_submenu, edit_submenu, window_submenu) = {
+    let (app_submenu, file_submenu, edit_submenu, view_submenu, window_submenu, help_submenu) = {
         let guard = state
             .0
             .lock()
@@ -272,9 +291,12 @@ fn set_edit_menu_visible(
             .ok_or_else(|| "Menu handles not initialised".to_string())?;
 
         (
+            handles.app_menu.clone(),
             handles.file_menu.clone(),
             handles.edit_menu.clone(),
+            handles.view_menu.clone(),
             handles.window_menu.clone(),
+            handles.help_menu.clone(),
         )
     };
 
@@ -282,21 +304,22 @@ fn set_edit_menu_visible(
     let (tx, rx) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
         let result = (|| -> Result<(), String> {
-            let menu = if visible {
-                MenuBuilder::new(&app_clone)
-                    .item(&file_submenu)
-                    .item(&edit_submenu)
-                    .item(&window_submenu)
-                    .build()
-                    .map_err(|e| e.to_string())?
-            } else {
-                MenuBuilder::new(&app_clone)
-                    .item(&file_submenu)
-                    .item(&window_submenu)
-                    .build()
-                    .map_err(|e| e.to_string())?
-            };
+            let mut menu_builder = MenuBuilder::new(&app_clone);
 
+            // Add app menu (on macOS, first submenu becomes app menu)
+            menu_builder = menu_builder.item(&app_submenu);
+            menu_builder = menu_builder.item(&file_submenu);
+
+            if visible {
+                menu_builder = menu_builder.item(&edit_submenu);
+            }
+
+            menu_builder = menu_builder
+                .item(&view_submenu)
+                .item(&window_submenu)
+                .item(&help_submenu);
+
+            let menu = menu_builder.build().map_err(|e| e.to_string())?;
             app_clone.set_menu(menu).map_err(|e| e.to_string())?;
             Ok(())
         })();
@@ -731,6 +754,14 @@ pub fn run() {
         ])
         .setup(|app| {
             // MENU ITEMS
+
+            // Settings (disabled for now, will be implemented in future release)
+            let app_settings = MenuItemBuilder::with_id("app_settings", "Settings...")
+                .accelerator("CmdOrCtrl+,")
+                .enabled(false)
+                .build(app)?;
+
+            // FILE menu items
             let file_new = MenuItemBuilder::with_id("file_new", "New")
                 .accelerator("CmdOrCtrl+N")
                 .build(app)?;
@@ -749,43 +780,109 @@ pub fn run() {
                 .accelerator("CmdOrCtrl+Shift+S")
                 .enabled(false)
                 .build(app)?;
-            let file_export_html = MenuItemBuilder::with_id("file_export_html", "Export as HTML...")
+
+            // Export menu items
+            let file_export_html = MenuItemBuilder::with_id("file_export_html", "HTML...")
                 .accelerator("CmdOrCtrl+Shift+H")
                 .enabled(false)
                 .build(app)?;
-            let file_export_pdf = MenuItemBuilder::with_id("file_export_pdf", "Export as PDF...")
+            let file_export_pdf = MenuItemBuilder::with_id("file_export_pdf", "PDF...")
                 .accelerator("CmdOrCtrl+Shift+P")
                 .enabled(false)
                 .build(app)?;
+
+            // VIEW menu items
             let toggle_mode = MenuItemBuilder::with_id("toggle_mode", "Toggle Edit/View Mode")
                 .accelerator("CmdOrCtrl+E")
                 .enabled(false)
                 .build(app)?;
+            let zoom_in = MenuItemBuilder::with_id("zoom_in", "Zoom In")
+                .accelerator("CmdOrCtrl+Plus")
+                .enabled(false)
+                .build(app)?;
+            let zoom_out = MenuItemBuilder::with_id("zoom_out", "Zoom Out")
+                .accelerator("CmdOrCtrl+Minus")
+                .enabled(false)
+                .build(app)?;
+            let zoom_reset = MenuItemBuilder::with_id("zoom_reset", "Actual Size")
+                .accelerator("CmdOrCtrl+0")
+                .enabled(false)
+                .build(app)?;
 
+            // Theme menu items
+            let theme_default = MenuItemBuilder::with_id("theme_default", "Default")
+                .build(app)?;
+            let theme_cobalt = MenuItemBuilder::with_id("theme_cobalt", "Cobalt")
+                .build(app)?;
+            let theme_sage = MenuItemBuilder::with_id("theme_sage", "Sage")
+                .build(app)?;
+
+            // HELP menu items
+            let help_user_guide = MenuItemBuilder::with_id("help_user_guide", "User Guide")
+                .build(app)?;
+
+            // SUBMENUS
+
+            // Recent Files submenu
             let recent_placeholder =
                 MenuItemBuilder::with_id("recent_placeholder", "No recent files")
                     .enabled(false)
                     .build(app)?;
-
             let recent_files_submenu = SubmenuBuilder::with_id(app, "recent_files", "Recent Files")
                 .item(&recent_placeholder)
+                .build()?;
+
+            // Export submenu
+            let export_submenu = SubmenuBuilder::with_id(app, "export", "Export")
+                .item(&file_export_html)
+                .item(&file_export_pdf)
+                .build()?;
+
+            // Theme submenu
+            let theme_submenu = SubmenuBuilder::with_id(app, "theme", "Theme")
+                .item(&theme_default)
+                .item(&theme_cobalt)
+                .item(&theme_sage)
+                .build()?;
+
+            // APP menu (macOS only - first submenu becomes app menu)
+            // On Windows/Linux, this creates a "MarkDoc" menu which is appropriate
+            let app_submenu = SubmenuBuilder::new(app, "MarkDoc")
+                .item(&PredefinedMenuItem::about(
+                    app,
+                    None,
+                    Some(tauri::menu::AboutMetadata {
+                        name: Some("MarkDoc".to_string()),
+                        version: Some(env!("CARGO_PKG_VERSION").to_string()),
+                        copyright: Some("Copyright © 2025 Stravica".to_string()),
+                        ..Default::default()
+                    }),
+                )?)
+                .separator()
+                .item(&app_settings)
+                .separator()
+                .item(&PredefinedMenuItem::services(app, None)?)
+                .separator()
+                .item(&PredefinedMenuItem::hide(app, None)?)
+                .item(&PredefinedMenuItem::hide_others(app, None)?)
+                .item(&PredefinedMenuItem::show_all(app, None)?)
+                .separator()
+                .item(&PredefinedMenuItem::quit(app, None)?)
                 .build()?;
 
             // FILE menu
             let file_submenu = SubmenuBuilder::new(app, "File")
                 .item(&file_new)
                 .item(&file_open)
+                .item(&recent_files_submenu)
                 .item(&file_close)
                 .separator()
                 .item(&file_save)
                 .item(&file_save_as)
                 .separator()
-                .item(&file_export_html)
-                .item(&file_export_pdf)
+                .item(&export_submenu)
                 .separator()
-                .item(&toggle_mode)
-                .separator()
-                .item(&recent_files_submenu)
+                .item(&app_settings)
                 .build()?;
 
             // EDIT menu with standard items
@@ -797,6 +894,17 @@ pub fn run() {
                 .item(&PredefinedMenuItem::copy(app, None)?)
                 .item(&PredefinedMenuItem::paste(app, None)?)
                 .item(&PredefinedMenuItem::select_all(app, None)?)
+                .build()?;
+
+            // VIEW menu
+            let view_submenu = SubmenuBuilder::new(app, "View")
+                .item(&toggle_mode)
+                .separator()
+                .item(&zoom_in)
+                .item(&zoom_out)
+                .item(&zoom_reset)
+                .separator()
+                .item(&theme_submenu)
                 .build()?;
 
             // WINDOW menu
@@ -811,15 +919,25 @@ pub fn run() {
             let window_submenu = SubmenuBuilder::new(app, "Window")
                 .item(&PredefinedMenuItem::minimize(app, None)?)
                 .item(&PredefinedMenuItem::maximize(app, None)?)
+                .item(&PredefinedMenuItem::show_all(app, None)?)
                 .separator()
                 .item(&window_list_submenu)
                 .build()?;
 
+            // HELP menu
+            let help_submenu = SubmenuBuilder::new(app, "Help")
+                .item(&help_user_guide)
+                .build()?;
+
             // Build and set the menu
+            // On macOS, the first submenu becomes the app menu
             let menu = MenuBuilder::new(app)
+                .item(&app_submenu)
                 .item(&file_submenu)
                 .item(&edit_submenu)
+                .item(&view_submenu)
                 .item(&window_submenu)
+                .item(&help_submenu)
                 .build()?;
 
             app.set_menu(menu)?;
@@ -829,17 +947,28 @@ pub fn run() {
                 let state = app.state::<ManagedMenuState>();
                 let mut guard = state.0.lock().expect("menu state lock poisoned");
                 guard.handles = Some(MenuHandles {
+                    app_settings: app_settings.clone(),
                     file_close: file_close.clone(),
                     file_save: file_save.clone(),
                     file_save_as: file_save_as.clone(),
                     file_export_html: file_export_html.clone(),
                     file_export_pdf: file_export_pdf.clone(),
                     toggle_mode: toggle_mode.clone(),
+                    zoom_in: zoom_in.clone(),
+                    zoom_out: zoom_out.clone(),
+                    zoom_reset: zoom_reset.clone(),
+                    theme_default: theme_default.clone(),
+                    theme_cobalt: theme_cobalt.clone(),
+                    theme_sage: theme_sage.clone(),
+                    help_user_guide: help_user_guide.clone(),
                     recent_files: recent_files_submenu.clone(),
                     window_list: window_list_submenu.clone(),
+                    app_menu: app_submenu.clone(),
                     file_menu: file_submenu.clone(),
                     edit_menu: edit_submenu.clone(),
+                    view_menu: view_submenu.clone(),
                     window_menu: window_submenu.clone(),
+                    help_menu: help_submenu.clone(),
                 });
                 guard.recent_mapping.clear();
                 guard.window_mapping.clear();
@@ -850,6 +979,12 @@ pub fn run() {
                 let window = app.get_webview_window("main").unwrap();
                 let menu_id = event.id().as_ref();
                 match menu_id {
+                    // App menu items
+                    "app_settings" => {
+                        let _ = window.emit("menu://settings", ());
+                    }
+
+                    // FILE menu items
                     "file_new" => {
                         let _ = window.emit("menu://file_new", ());
                     }
@@ -871,9 +1006,36 @@ pub fn run() {
                     "file_export_pdf" => {
                         let _ = window.emit("menu://export_pdf", ());
                     }
+
+                    // VIEW menu items
                     "toggle_mode" => {
                         let _ = window.emit("menu://toggle_mode", ());
                     }
+                    "zoom_in" => {
+                        let _ = window.emit("menu://zoom_in", ());
+                    }
+                    "zoom_out" => {
+                        let _ = window.emit("menu://zoom_out", ());
+                    }
+                    "zoom_reset" => {
+                        let _ = window.emit("menu://zoom_reset", ());
+                    }
+                    "theme_default" => {
+                        let _ = window.emit("menu://theme_default", ());
+                    }
+                    "theme_cobalt" => {
+                        let _ = window.emit("menu://theme_cobalt", ());
+                    }
+                    "theme_sage" => {
+                        let _ = window.emit("menu://theme_sage", ());
+                    }
+
+                    // HELP menu items
+                    "help_user_guide" => {
+                        let _ = window.emit("menu://help_user_guide", ());
+                    }
+
+                    // Dynamic menu items
                     _ if menu_id.starts_with("recent_file_") => {
                         let path = app
                             .state::<ManagedMenuState>()
@@ -885,7 +1047,7 @@ pub fn run() {
                             let _ = window.emit("menu://recent_file_selected", path);
                         }
                     }
-                    _ if menu_id.starts_with("window_") => {
+                    _ if menu_id.starts_with("window_") && menu_id != "window_placeholder" => {
                         let window_label = app
                             .state::<ManagedMenuState>()
                             .0
@@ -893,8 +1055,12 @@ pub fn run() {
                             .ok()
                             .and_then(|state| state.window_mapping.get(menu_id).cloned());
                         if let Some(label) = window_label {
-                            // Focus the detached window
+                            // Focus the window (main or detached)
                             if let Some(target_window) = app.get_webview_window(&label) {
+                                // Show the window if it's hidden/minimized
+                                let _ = target_window.show();
+                                let _ = target_window.unminimize();
+                                // Bring to front and focus
                                 let _ = target_window.set_focus();
                             }
                         }

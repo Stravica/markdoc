@@ -61,6 +61,13 @@ function App() {
     handleRecent: (_path: string) => {},
     handleExportHtml: () => {},
     handleExportPdf: () => {},
+    handleZoomIn: () => {},
+    handleZoomOut: () => {},
+    handleZoomReset: () => {},
+    handleThemeDefault: () => {},
+    handleThemeCobalt: () => {},
+    handleThemeSage: () => {},
+    handleHelp: () => {},
   });
 
   // Get active document
@@ -306,6 +313,9 @@ function App() {
         setMenuEnabled('file_export_html', documentOpen),
         setMenuEnabled('file_export_pdf', documentOpen),
         setMenuEnabled('toggle_mode', documentOpen),
+        setMenuEnabled('zoom_in', documentOpen),
+        setMenuEnabled('zoom_out', documentOpen),
+        setMenuEnabled('zoom_reset', documentOpen),
       ]);
     },
     [setMenuEnabled],
@@ -1065,8 +1075,15 @@ function App() {
       },
       handleExportHtml,
       handleExportPdf,
+      handleZoomIn,
+      handleZoomOut,
+      handleZoomReset,
+      handleThemeDefault: () => setMarkdownTheme('default'),
+      handleThemeCobalt: () => setMarkdownTheme('cobalt'),
+      handleThemeSage: () => setMarkdownTheme('sage'),
+      handleHelp,
     };
-  }, [handleClose, handleNew, handleOpen, handleSave, handleSaveAs, handleToggleMode, openFile, handleExportHtml, handleExportPdf]);
+  }, [handleClose, handleNew, handleOpen, handleSave, handleSaveAs, handleToggleMode, openFile, handleExportHtml, handleExportPdf, handleZoomIn, handleZoomOut, handleZoomReset, setMarkdownTheme, handleHelp]);
 
   useEffect(() => {
     const pending: { disposed: boolean; listeners: UnlistenFn[] } = {
@@ -1099,6 +1116,27 @@ function App() {
         }),
         listen('menu://toggle_mode', () => {
           handlersRef.current.handleToggleMode();
+        }),
+        listen('menu://zoom_in', () => {
+          handlersRef.current.handleZoomIn();
+        }),
+        listen('menu://zoom_out', () => {
+          handlersRef.current.handleZoomOut();
+        }),
+        listen('menu://zoom_reset', () => {
+          handlersRef.current.handleZoomReset();
+        }),
+        listen('menu://theme_default', () => {
+          handlersRef.current.handleThemeDefault();
+        }),
+        listen('menu://theme_cobalt', () => {
+          handlersRef.current.handleThemeCobalt();
+        }),
+        listen('menu://theme_sage', () => {
+          handlersRef.current.handleThemeSage();
+        }),
+        listen('menu://help_user_guide', () => {
+          handlersRef.current.handleHelp();
         }),
         listen<string>('menu://recent_file_selected', ({ payload }) => {
           if (typeof payload === 'string' && payload.length > 0) {
