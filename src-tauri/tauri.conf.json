@@ -41,7 +41,6 @@
             "core:webview:allow-webview-close",
             "core:webview:default",
             "core:menu:default",
-            "core:path:allow-resolve-resource",
             "dialog:allow-open",
             "dialog:allow-save",
             {
