@@ -102,30 +102,7 @@ function App() {
       try {
         const docs = await invoke<Document[]>('get_all_documents');
 
-        if (docs.length === 0) {
-          // Create initial empty document
-          const docId = await invoke<string>('create_document', {
-            content: '',
-            filePath: null
-          });
-          // Set it as active
-          await invoke('set_active_document', { docId: docId });
-
-          // Don't manually set state - let the registry listener handle it
-        } else {
-          // Documents already exist, load them
-          setDocuments(docs);
-          const activeId = await invoke<string | null>('get_active_document_id');
-          if (activeId) {
-            setActiveDocumentId(activeId);
-          } else if (docs.length > 0) {
-            // If no active document but we have documents, activate the first one
-            await invoke('set_active_document', { docId: docs[0].id });
-            setActiveDocumentId(docs[0].id);
-          }
-        }
-
-        // Check if we should show the welcome document
+        // Check if we should show the welcome document BEFORE creating empty document
         // Show welcome if: (1) first run (no stored recent files) OR (2) welcome not in recent files
         const stored = localStorage.getItem(RECENT_FILES_KEY);
         let shouldShowWelcome = false;
@@ -147,23 +124,33 @@ function App() {
           }
         }
 
-        // Open welcome document if needed
-        if (shouldShowWelcome) {
-          // Small delay to ensure the UI is ready
-          setTimeout(async () => {
+        if (docs.length === 0) {
+          // If we should show welcome, open it directly instead of creating empty document
+          if (shouldShowWelcome) {
             try {
-              // Resolve the path to Welcome.md
-              if (!WELCOME_FILE_PATH) {
-                WELCOME_FILE_PATH = await resolveResource('Welcome.md');
-              }
+              let content: string;
+              let filePath: string;
 
-              // Open the welcome file by reading it and creating a document
-              const content = await readTextFile(WELCOME_FILE_PATH);
+              // Try to resolve the bundled resource path
+              try {
+                if (!WELCOME_FILE_PATH) {
+                  WELCOME_FILE_PATH = await resolveResource('Welcome.md');
+                }
+                content = await readTextFile(WELCOME_FILE_PATH);
+                filePath = WELCOME_FILE_PATH;
+              } catch (bundleError) {
+                // In development mode, try reading from project root
+                console.log('Bundled resource not found, trying development path');
+                const devPath = new URL('../../../Welcome.md', import.meta.url).pathname;
+                content = await readTextFile(devPath);
+                filePath = devPath;
+                WELCOME_FILE_PATH = devPath;
+              }
 
               // Create new document with welcome file content
               const docId = await invoke<string>('create_document', {
                 content,
-                filePath: WELCOME_FILE_PATH,
+                filePath,
               });
 
               // Mark as saved
@@ -177,8 +164,77 @@ function App() {
               await invoke('set_active_document', { docId: docId });
             } catch (error) {
               console.error('Error opening welcome file on initialization:', error);
+              // Fallback: create empty document if welcome fails
+              const docId = await invoke<string>('create_document', {
+                content: '',
+                filePath: null
+              });
+              await invoke('set_active_document', { docId: docId });
             }
-          }, 500);
+          } else {
+            // Create initial empty document
+            const docId = await invoke<string>('create_document', {
+              content: '',
+              filePath: null
+            });
+            // Set it as active
+            await invoke('set_active_document', { docId: docId });
+          }
+        } else {
+          // Documents already exist, load them
+          setDocuments(docs);
+          const activeId = await invoke<string | null>('get_active_document_id');
+          if (activeId) {
+            setActiveDocumentId(activeId);
+          } else if (docs.length > 0) {
+            // If no active document but we have documents, activate the first one
+            await invoke('set_active_document', { docId: docs[0].id });
+            setActiveDocumentId(docs[0].id);
+          }
+
+          // If documents exist but we should show welcome, open it in a new tab
+          if (shouldShowWelcome) {
+            setTimeout(async () => {
+              try {
+                let content: string;
+                let filePath: string;
+
+                // Try to resolve the bundled resource path
+                try {
+                  if (!WELCOME_FILE_PATH) {
+                    WELCOME_FILE_PATH = await resolveResource('Welcome.md');
+                  }
+                  content = await readTextFile(WELCOME_FILE_PATH);
+                  filePath = WELCOME_FILE_PATH;
+                } catch (bundleError) {
+                  // In development mode, try reading from project root
+                  console.log('Bundled resource not found, trying development path');
+                  const devPath = new URL('../../../Welcome.md', import.meta.url).pathname;
+                  content = await readTextFile(devPath);
+                  filePath = devPath;
+                  WELCOME_FILE_PATH = devPath;
+                }
+
+                // Create new document with welcome file content
+                const docId = await invoke<string>('create_document', {
+                  content,
+                  filePath,
+                });
+
+                // Mark as saved
+                const fileModifiedTime = Date.now();
+                await invoke('mark_document_saved', {
+                  docId: docId,
+                  timestamp: fileModifiedTime,
+                });
+
+                // Set as active
+                await invoke('set_active_document', { docId: docId });
+              } catch (error) {
+                console.error('Error opening welcome file:', error);
+              }
+            }, 500);
+          }
         }
       } catch (error) {
         console.error('Failed to initialize documents:', error);
@@ -566,22 +622,26 @@ function App() {
   // Handle HELP - open welcome file
   const handleHelp = useCallback(async () => {
     try {
-      // Resolve the path to Welcome.md
-      if (!WELCOME_FILE_PATH) {
-        WELCOME_FILE_PATH = await resolveResource('Welcome.md');
+      let welcomePath: string;
+
+      // Try to resolve the bundled resource path
+      try {
+        if (!WELCOME_FILE_PATH) {
+          WELCOME_FILE_PATH = await resolveResource('Welcome.md');
+        }
+        welcomePath = WELCOME_FILE_PATH;
+      } catch (bundleError) {
+        // In development mode, try reading from project root
+        console.log('Bundled resource not found, trying development path');
+        const devPath = new URL('../../../Welcome.md', import.meta.url).pathname;
+        welcomePath = devPath;
+        WELCOME_FILE_PATH = devPath;
       }
 
       // Open the welcome file
-      await openFile(WELCOME_FILE_PATH);
+      await openFile(welcomePath);
     } catch (error) {
       console.error('Error opening help file:', error);
-      // Fallback: Try to open from current directory (development mode)
-      try {
-        const devPath = 'Welcome.md';
-        await openFile(devPath);
-      } catch (fallbackError) {
-        console.error('Failed to open help file:', fallbackError);
-      }
     }
   }, [openFile]);
 
