@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { open, save } from '@tauri-apps/plugin-dialog';
+import { open, save, ask } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
@@ -453,9 +453,12 @@ function App() {
     });
   }, []);
 
-  const confirmUnsavedChanges = useCallback(() => {
+  const confirmUnsavedChanges = useCallback(async () => {
     if (activeDocument?.has_unsaved_changes || (activeDocumentId && optimisticDirty.has(activeDocumentId))) {
-      return confirm('You have unsaved changes. Continue?');
+      return await ask('This document has unsaved changes. Close anyway?', {
+        title: 'Unsaved Changes',
+        kind: 'warning',
+      });
     }
     return true;
   }, [activeDocument?.has_unsaved_changes, activeDocumentId, optimisticDirty]);
@@ -616,7 +619,7 @@ function App() {
       return;
     }
 
-    if (!confirmUnsavedChanges()) {
+    if (!(await confirmUnsavedChanges())) {
       return;
     }
 
@@ -965,7 +968,11 @@ function App() {
   const handleTabClose = useCallback(async (tabId: DocumentId) => {
     const doc = documents.find(d => d.id === tabId);
     if (doc?.has_unsaved_changes || optimisticDirty.has(tabId)) {
-      if (!confirm('You have unsaved changes. Close anyway?')) {
+      const shouldClose = await ask('This document has unsaved changes. Close anyway?', {
+        title: 'Unsaved Changes',
+        kind: 'warning',
+      });
+      if (!shouldClose) {
         return;
       }
     }
@@ -1165,6 +1172,51 @@ function App() {
       pending.listeners = [];
     };
   }, []);
+
+  // Handle window close request - prevent closing with unsaved changes
+  useEffect(() => {
+    const setupCloseHandler = async () => {
+      const currentWindow = getCurrentWindow();
+
+      const unlisten = await currentWindow.onCloseRequested(async (event) => {
+        // Check if any document has unsaved changes
+        const hasAnyUnsavedChanges = documents.some(doc =>
+          doc.has_unsaved_changes || optimisticDirty.has(doc.id)
+        );
+
+        if (hasAnyUnsavedChanges) {
+          // Prevent the window from closing
+          event.preventDefault();
+
+          // Show confirmation dialog
+          const shouldClose = await ask(
+            'You have unsaved changes in one or more documents. Close anyway?',
+            {
+              title: 'Unsaved Changes',
+              kind: 'warning',
+            }
+          );
+
+          // If user confirms, destroy the window (bypasses close handlers)
+          if (shouldClose) {
+            await currentWindow.destroy();
+          }
+        }
+        // If no unsaved changes, allow the window to close normally
+      });
+
+      return unlisten;
+    };
+
+    let unlisten: (() => void) | null = null;
+    setupCloseHandler().then(fn => { unlisten = fn; });
+
+    return () => {
+      if (unlisten) {
+        unlisten();
+      }
+    };
+  }, [documents, optimisticDirty]);
 
   return (
     <div className="h-screen w-screen" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>

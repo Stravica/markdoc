@@ -36,6 +36,8 @@
             "core:window:allow-set-size",
             "core:window:allow-inner-size",
             "core:window:allow-get-all-windows",
+            "core:window:allow-close",
+            "core:window:allow-destroy",
             "core:webview:allow-create-webview-window",
             "core:webview:allow-get-all-webviews",
             "core:webview:allow-webview-close",
@@ -43,6 +45,7 @@
             "core:menu:default",
             "dialog:allow-open",
             "dialog:allow-save",
+            "dialog:allow-ask",
             {
               "identifier": "fs:allow-read-text-file",
               "allow": [
@@ -83,7 +86,10 @@
             "core:window:allow-set-size",
             "core:window:allow-inner-size",
             "core:window:allow-is-maximized",
+            "core:window:allow-close",
+            "core:window:allow-destroy",
             "dialog:allow-save",
+            "dialog:allow-ask",
             {
               "identifier": "fs:allow-read-text-file",
               "allow": [
