@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Tooltip } from './Tooltip';
 
 interface RecentFilesDropdownProps {
@@ -13,14 +14,32 @@ export function RecentFilesDropdown({
   disabled = false,
 }: RecentFilesDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [popupPosition, setPopupPosition] = useState({ top: 0, left: 0 });
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  // Update popup position when opened
+  useEffect(() => {
+    if (isOpen && buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      setPopupPosition({
+        top: rect.bottom + 4,
+        left: rect.left,
+      });
+    }
+  }, [isOpen]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
     if (!isOpen) return;
 
     const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node) &&
+        buttonRef.current &&
+        !buttonRef.current.contains(event.target as Node)
+      ) {
         setIsOpen(false);
       }
     };
@@ -56,46 +75,59 @@ export function RecentFilesDropdown({
 
   console.log('RecentFilesDropdown render - isOpen:', isOpen, 'recentFiles:', recentFiles);
 
-  return (
-    <div className="recent-files-dropdown" ref={dropdownRef}>
-      <Tooltip content="Recent Files">
-        <button
-          className="toolbar-button recent-files-button"
-          onClick={handleToggle}
-          disabled={disabled}
-          aria-label="Recent Files"
-          aria-expanded={isOpen}
-        >
-          <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className="recent-files-caret">
-            <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      </Tooltip>
-
-      {isOpen && (
-        <div className="recent-files-popup" onClick={(e) => e.stopPropagation()}>
-          {recentFiles.length === 0 ? (
-            <div className="recent-file-item recent-file-empty">
-              No recent files
-            </div>
-          ) : (
-            recentFiles.map((filePath, index) => (
-              <button
-                key={`${filePath}-${index}`}
-                className="recent-file-item"
-                onClick={() => handleSelectFile(filePath)}
-                title={filePath}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="recent-file-icon">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                </svg>
-                <span className="recent-file-name">{getFileName(filePath)}</span>
-              </button>
-            ))
-          )}
+  const popupContent = isOpen && (
+    <div
+      ref={dropdownRef}
+      className="recent-files-popup"
+      style={{
+        position: 'fixed',
+        top: `${popupPosition.top}px`,
+        left: `${popupPosition.left}px`,
+      }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {recentFiles.length === 0 ? (
+        <div className="recent-file-item recent-file-empty">
+          No recent files
         </div>
+      ) : (
+        recentFiles.map((filePath, index) => (
+          <button
+            key={`${filePath}-${index}`}
+            className="recent-file-item"
+            onClick={() => handleSelectFile(filePath)}
+            title={filePath}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="recent-file-icon">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            <span className="recent-file-name">{getFileName(filePath)}</span>
+          </button>
+        ))
       )}
     </div>
+  );
+
+  return (
+    <>
+      <div className="recent-files-dropdown">
+        <Tooltip content="Recent Files">
+          <button
+            ref={buttonRef}
+            className="toolbar-button recent-files-button"
+            onClick={handleToggle}
+            disabled={disabled}
+            aria-label="Recent Files"
+            aria-expanded={isOpen}
+          >
+            <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className="recent-files-caret">
+              <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </Tooltip>
+      </div>
+      {popupContent && createPortal(popupContent, document.body)}
+    </>
   );
 }
