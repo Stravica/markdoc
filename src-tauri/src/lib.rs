@@ -8,6 +8,10 @@ use tauri::{
     AppHandle, Emitter, Manager, State, Wry,
 };
 
+// State for storing files opened via "Open With" before frontend is ready
+#[derive(Default)]
+struct OpenedFilesState(Mutex<Vec<String>>);
+
 #[derive(Clone)]
 struct MenuHandles {
     app_settings: MenuItem<Wry>,
@@ -591,6 +595,19 @@ fn get_file_modified_time(file_path: String) -> Result<i64, String> {
     Ok(duration.as_millis() as i64)
 }
 
+#[tauri::command]
+fn get_pending_opened_files(state: State<OpenedFilesState>) -> Result<Vec<String>, String> {
+    let mut files = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock opened files state".to_string())?;
+
+    // Return and clear the stored files
+    let result = files.clone();
+    files.clear();
+    Ok(result)
+}
+
 // ==================== END DOCUMENT MANAGEMENT COMMANDS ====================
 
 // ==================== EXPORT COMMANDS ====================
@@ -724,6 +741,45 @@ pub fn run() {
         .manage(ManagedMenuState::default())
         .manage(ManagedDocumentRegistry::new())
         .manage(ExportState::new())
+        .manage(OpenedFilesState::default())
+        // Single-instance plugin: Ensures only one app instance runs at a time.
+        // When user tries to open files while app is already running, this
+        // callback is triggered. It emits file://open-request to the frontend,
+        // which uses the centralized file opening utility to ensure:
+        // 1. No duplicate tabs are created
+        // 2. Files are ALWAYS opened in the main window (never detached)
+        // 3. Proper interaction with existing tabs and session state
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // When a second instance is attempted, focus the main window
+            println!("[Tauri] Single-instance callback triggered with {} args", args.len());
+            for (i, arg) in args.iter().enumerate() {
+                println!("[Tauri] arg[{}]: {}", i, arg);
+            }
+
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+
+                // Extract file paths from command-line args
+                // On macOS/Windows, file paths come via args when double-clicking
+                let file_paths: Vec<String> = args.iter()
+                    .filter(|arg| {
+                        // Filter for file paths (skip app executable and flags)
+                        !arg.starts_with('-') &&
+                        (arg.ends_with(".md") || arg.ends_with(".markdown") || arg.ends_with(".txt"))
+                    })
+                    .map(|s| s.clone())
+                    .collect();
+
+                println!("[Tauri] Filtered {} file paths from args", file_paths.len());
+
+                // If we have file paths, emit event to frontend
+                // Frontend will use centralized file opening utility to handle them
+                if !file_paths.is_empty() {
+                    println!("[Tauri] Emitting file://open-request from single-instance with {} paths", file_paths.len());
+                    let _ = window.emit("file://open-request", file_paths);
+                }
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -748,6 +804,7 @@ pub fn run() {
             reattach_document,
             get_detached_windows,
             get_file_modified_time,
+            get_pending_opened_files,
             export_html_command,
             export_pdf_command,
             cancel_export
@@ -821,6 +878,10 @@ pub fn run() {
             let help_user_guide = MenuItemBuilder::with_id("help_user_guide", "User Guide")
                 .build(app)?;
 
+            // WINDOW menu items
+            let window_show_all = MenuItemBuilder::with_id("window_show_all", "Show All")
+                .build(app)?;
+
             // SUBMENUS
 
             // Recent Files submenu
@@ -865,7 +926,7 @@ pub fn run() {
                 .separator()
                 .item(&PredefinedMenuItem::hide(app, None)?)
                 .item(&PredefinedMenuItem::hide_others(app, None)?)
-                .item(&PredefinedMenuItem::show_all(app, None)?)
+                .item(&window_show_all)
                 .separator()
                 .item(&PredefinedMenuItem::quit(app, None)?)
                 .build()?;
@@ -919,7 +980,7 @@ pub fn run() {
             let window_submenu = SubmenuBuilder::new(app, "Window")
                 .item(&PredefinedMenuItem::minimize(app, None)?)
                 .item(&PredefinedMenuItem::maximize(app, None)?)
-                .item(&PredefinedMenuItem::show_all(app, None)?)
+                .item(&window_show_all)
                 .separator()
                 .item(&window_list_submenu)
                 .build()?;
@@ -1035,6 +1096,17 @@ pub fn run() {
                         let _ = window.emit("menu://help_user_guide", ());
                     }
 
+                    // WINDOW menu items
+                    "window_show_all" => {
+                        // Get all windows and show/unminimize them
+                        let windows = app.webview_windows();
+                        for (_label, window) in windows {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                    }
+
                     // Dynamic menu items
                     _ if menu_id.starts_with("recent_file_") => {
                         let path = app
@@ -1075,6 +1147,56 @@ pub fn run() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app_handle, event| {
+            match event {
+                tauri::RunEvent::Opened { urls } => {
+                    // Handle files opened via "Open With", drag-and-drop, or OS file associations
+                    // IMPORTANT: Files from OS are ALWAYS opened in the main window as tabs.
+                    // This handler emits file://open-request to the frontend, which uses the
+                    // centralized file opening utility to ensure:
+                    // 1. No duplicate tabs are created
+                    // 2. Files are ALWAYS opened in the main window (never detached)
+                    // 3. Proper interaction with existing tabs and session state
+                    println!("[Tauri] RunEvent::Opened triggered with {} URLs", urls.len());
+
+                    let file_paths: Vec<String> = urls.iter()
+                        .map(|url| {
+                            let path = url.path().to_string();
+                            println!("[Tauri] URL: {:?}", url);
+                            println!("[Tauri] Raw path from url.path(): '{}'", path);
+
+                            // URL decode the path to handle spaces and special characters
+                            let decoded = urlencoding::decode(&path)
+                                .unwrap_or_else(|_| std::borrow::Cow::Borrowed(&path))
+                                .to_string();
+                            println!("[Tauri] Decoded path: '{}'", decoded);
+
+                            decoded
+                        })
+                        .collect();
+
+                    println!("[Tauri] Extracted {} file paths", file_paths.len());
+
+                    // Check if main window exists (app is already initialized)
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        // App is running - emit event to frontend
+                        println!("[Tauri] App is running, emitting file://open-request with {} paths", file_paths.len());
+                        if let Err(e) = window.emit("file://open-request", &file_paths) {
+                            println!("[Tauri] Failed to emit file://open-request: {:?}", e);
+                        } else {
+                            println!("[Tauri] Successfully emitted file://open-request");
+                        }
+                    } else {
+                        // App is starting - store files for initialization pickup
+                        println!("[Tauri] App is starting, storing {} files in OpenedFilesState", file_paths.len());
+                        let opened_state = app_handle.state::<OpenedFilesState>();
+                        let mut files = opened_state.0.lock().expect("Failed to lock opened files state");
+                        files.extend(file_paths);
+                    }
+                }
+                _ => {}
+            }
+        });
 }

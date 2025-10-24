@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { open, save, ask } from '@tauri-apps/plugin-dialog';
-import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
+import { writeTextFile } from '@tauri-apps/plugin-fs';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
@@ -17,6 +17,7 @@ import { Document, DocumentId, TabInfo, RegistryState, DocumentUpdate, SessionSt
 import { createDetachedWindow } from './utils/windowManager';
 import { sanitizeFilename } from './utils/fileUtils';
 import { generatePdfHtml } from './utils/pdfExport';
+import { openFileByPath } from './utils/fileOpening';
 import { WELCOME_CONTENT } from './constants/welcomeContent';
 import './App.css';
 
@@ -139,6 +140,7 @@ function App() {
   });
 
   // Initialize: Load first document or create empty one
+  // This also handles files opened via "Open With" (takes priority over session restoration)
   useEffect(() => {
     const initializeDocuments = async () => {
       if (initializedRef.current) {
@@ -151,50 +153,53 @@ function App() {
         const welcomeShown = localStorage.getItem(WELCOME_SHOWN_KEY);
         const shouldShowWelcome = !welcomeShown;
 
-        // Try to restore session first (always, regardless of backend state)
+        // PRIORITY 1: Try to restore session first
         const savedSession = loadSessionState();
         console.log('[Session] Loaded session state:', savedSession);
         let sessionRestored = false;
 
         if (savedSession && savedSession.openFilePaths.length > 0) {
           console.log('[Session] Attempting to restore', savedSession.openFilePaths.length, 'files');
-          // Restore files from session
+          // Restore files from session using centralized utility (ensures no duplicates)
           try {
             const restoredDocIds: string[] = [];
             const restoredEditModes: Record<string, boolean> = {};
+            const seenPaths = new Set<string>(); // Track files to prevent duplicates in session
+
+            // Fetch active document (should be none at this point, but check anyway)
+            let activeDoc: Document | null = null;
+            try {
+              const activeDocId = await invoke<string | null>('get_active_document_id');
+              if (activeDocId) {
+                activeDoc = await invoke<Document>('get_document', { docId: activeDocId });
+              }
+            } catch (error) {
+              // No active document yet, that's fine
+            }
 
             for (const filePath of savedSession.openFilePaths) {
+              // Skip duplicates in the saved session itself
+              if (seenPaths.has(filePath)) {
+                console.log(`[Session] Skipping duplicate file in session: ${filePath}`);
+                continue;
+              }
+              seenPaths.add(filePath);
+
               try {
                 console.log(`[Session] Restoring file: ${filePath}`);
-                // Try to read file content (will throw if file doesn't exist)
-                const content = await readTextFile(filePath);
 
-                // Get file's actual last modified time
-                let fileModifiedTime = Date.now();
-                try {
-                  fileModifiedTime = await invoke<number>('get_file_modified_time', { filePath });
-                } catch (error) {
-                  // Use current time if unable to get file modified time
-                }
+                // Use centralized file opening utility
+                // This ensures proper duplicate detection and always opens in main window
+                const result = await openFileByPath(filePath, activeDoc);
 
-                // Create document
-                const docId = await invoke<string>('create_document', {
-                  content,
-                  filePath,
-                });
-
-                // Mark as saved with file's actual modified time
-                await invoke('mark_document_saved', {
-                  docId: docId,
-                  timestamp: fileModifiedTime,
-                });
-
-                restoredDocIds.push(docId);
+                restoredDocIds.push(result.docId);
 
                 // Restore edit mode for this file
                 if (savedSession.editModes[filePath] !== undefined) {
-                  restoredEditModes[docId] = savedSession.editModes[filePath];
+                  restoredEditModes[result.docId] = savedSession.editModes[filePath];
                 }
+
+                console.log(`[Session] Successfully restored: ${filePath}`);
               } catch (error) {
                 console.warn(`[Session] Skipping file ${filePath} (may have been deleted or moved):`, error);
               }
@@ -230,7 +235,47 @@ function App() {
           console.log('[Session] No saved session found or session is empty');
         }
 
-        // If session wasn't restored, fall back to welcome/empty document
+        // PRIORITY 2: Check if files were opened via "Open With" and add them as additional tabs
+        // IMPORTANT: Files from OS are ALWAYS opened in main window, never in detached windows
+        const pendingFiles = await invoke<string[]>('get_pending_opened_files');
+        if (pendingFiles.length > 0) {
+          console.log('[Init] Files opened via "Open With" - adding', pendingFiles.length, 'files to session');
+
+          // Fetch current active document (if any) to potentially reuse empty tab for first file
+          let activeDoc: Document | null = null;
+          try {
+            const activeDocId = await invoke<string | null>('get_active_document_id');
+            if (activeDocId) {
+              activeDoc = await invoke<Document>('get_document', { docId: activeDocId });
+            }
+          } catch (error) {
+            // No active document yet, that's fine
+          }
+
+          // Open all pending files using centralized utility
+          // This ensures proper duplicate detection and always opens in main window
+          for (let i = 0; i < pendingFiles.length; i++) {
+            const filePath = pendingFiles[i];
+            try {
+              // Use centralized file opening utility
+              // Pass activeDoc only for first file (to potentially reuse empty tab)
+              // For subsequent files, pass null to always create new tabs
+              const result = await openFileByPath(filePath, i === 0 ? activeDoc : null);
+
+              // Set to view mode (not edit mode)
+              setEditModes(prev => ({ ...prev, [result.docId]: false }));
+
+              console.log('[Init] Successfully opened file:', filePath);
+            } catch (error) {
+              console.error('[Init] Failed to open file:', filePath, error);
+            }
+          }
+
+          // Mark that we've handled the pending files
+          sessionRestored = true;
+        }
+
+        // If session wasn't restored and no "Open With" files, fall back to welcome/empty document
         if (!sessionRestored) {
           if (shouldShowWelcome) {
             try {
@@ -277,7 +322,8 @@ function App() {
     };
 
     void initializeDocuments();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Empty deps: initialization runs once on mount
 
   // Listen for registry state updates from backend
   useEffect(() => {
@@ -598,85 +644,32 @@ function App() {
       }
 
       if (target) {
-        const content = await readTextFile(target);
+        // Use centralized file opening utility (ensures no duplicates, always opens in main window)
+        const result = await openFileByPath(target, activeDocument);
 
-        // Check if active tab is uninitialised (empty, untitled, no changes)
-        const isActiveTabUninitialised = activeDocument &&
-          activeDocument.file_path === null &&
-          activeDocument.content === '' &&
-          !activeDocument.has_unsaved_changes;
+        // Clear optimistic state for the document
+        setOptimisticDirty(prev => {
+          const next = new Set(prev);
+          next.delete(result.docId);
+          return next;
+        });
+        setOptimisticContent(prev => {
+          const { [result.docId]: _, ...rest } = prev;
+          return rest;
+        });
 
-        // Get file's actual last modified time
-        let fileModifiedTime = Date.now();
-        try {
-          fileModifiedTime = await invoke<number>('get_file_modified_time', { filePath: target });
-        } catch (error) {
-          // Use current time if unable to get file modified time
-        }
+        // Set edit mode to false for opened files (view mode by default)
+        setEditModes(prev => ({ ...prev, [result.docId]: false }));
 
-        if (isActiveTabUninitialised && activeDocument) {
-          // Reuse the existing uninitialised tab
-          await invoke('update_document_content', {
-            docId: activeDocument.id,
-            content,
-          });
-          await invoke('update_document_file_path', {
-            docId: activeDocument.id,
-            filePath: target,
-          });
-          await invoke('mark_document_saved', {
-            docId: activeDocument.id,
-            timestamp: fileModifiedTime,
-          });
-
-          // Clear optimistic state
-          setOptimisticDirty(prev => {
-            const next = new Set(prev);
-            next.delete(activeDocument.id);
-            return next;
-          });
-          setOptimisticContent(prev => {
-            const { [activeDocument.id]: _, ...rest } = prev;
-            return rest;
-          });
-
-          // Fetch and update state immediately instead of waiting for events
-          const updatedDoc = await invoke<Document>('get_document', { docId: activeDocument.id });
+        // If tab was reused, fetch updated document to ensure UI reflects changes
+        if (result.isReusedTab) {
+          const updatedDoc = await invoke<Document>('get_document', { docId: result.docId });
           setDocuments(prev => prev.map(doc =>
-            doc.id === activeDocument.id ? updatedDoc : doc
+            doc.id === result.docId ? updatedDoc : doc
           ));
-          // Set edit mode to false for loaded files
-          setEditModes(prev => ({ ...prev, [activeDocument.id]: false }));
-        } else {
-          // Create new document with file content
-          const docId = await invoke<string>('create_document', {
-            content,
-            filePath: target,
-          });
-
-          // Mark with file's actual modified time
-          await invoke('mark_document_saved', {
-            docId: docId,
-            timestamp: fileModifiedTime,
-          });
-
-          // Clear optimistic state for new document
-          setOptimisticDirty(prev => {
-            const next = new Set(prev);
-            next.delete(docId);
-            return next;
-          });
-          setOptimisticContent(prev => {
-            const { [docId]: _, ...rest } = prev;
-            return rest;
-          });
-
-          // Set as active
-          await invoke('set_active_document', { docId: docId });
-          // Set edit mode to false for newly opened files
-          setEditModes(prev => ({ ...prev, [docId]: false }));
         }
 
+        // Add to recent files
         addToRecentFiles(target);
       }
     } catch (error) {
@@ -1270,6 +1263,63 @@ function App() {
       pending.listeners = [];
     };
   }, []);
+
+  // Listen for runtime file-open requests (when app is already running)
+  // IMPORTANT: Files opened from OS (Finder/Explorer double-click, "Open With", etc.)
+  // are ALWAYS opened in the main window as tabs, never in detached windows.
+  useEffect(() => {
+    let unlisten: UnlistenFn | undefined;
+
+    const setupListener = async () => {
+      unlisten = await listen<string[]>('file://open-request', async ({ payload }) => {
+        console.log('[Runtime] Received file-open request for', payload.length, 'file(s)');
+
+        if (!payload || payload.length === 0) {
+          return;
+        }
+
+        // Fetch active document for first file (to potentially reuse empty tab)
+        // For subsequent files, we'll always create new tabs
+        let activeDoc: Document | null = null;
+        try {
+          const activeDocId = await invoke<string | null>('get_active_document_id');
+          if (activeDocId) {
+            activeDoc = await invoke<Document>('get_document', { docId: activeDocId });
+          }
+        } catch (error) {
+          console.warn('[Runtime] Could not fetch active document:', error);
+        }
+
+        // Open each file using centralized utility
+        // This ensures proper duplicate detection and always opens in main window
+        for (let i = 0; i < payload.length; i++) {
+          const filePath = payload[i];
+
+          try {
+            // Use centralized file opening utility
+            // Pass activeDoc only for first file (to potentially reuse empty tab)
+            // For subsequent files, pass null to always create new tabs
+            const result = await openFileByPath(filePath, i === 0 ? activeDoc : null);
+
+            // Set to view mode (not edit mode)
+            setEditModes(prev => ({ ...prev, [result.docId]: false }));
+
+            console.log('[Runtime] Successfully opened file:', filePath);
+          } catch (error) {
+            console.error('[Runtime] Failed to open file:', filePath, error);
+          }
+        }
+      });
+    };
+
+    setupListener().catch(console.error);
+
+    return () => {
+      if (unlisten) {
+        unlisten();
+      }
+    };
+  }, []); // Empty dependency array - only set up once
 
   // Handle window close request - prevent closing with unsaved changes
   useEffect(() => {

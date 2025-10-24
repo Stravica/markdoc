@@ -58,16 +58,29 @@ Events emitted:
 - `menu-file-save-as`
 - `menu-edit-mode-toggle`
 
-### File Operations (src/App.tsx)
+### File Operations (src/App.tsx & src/utils/fileOpening.ts)
 
-File state management uses React useState with:
-```typescript
-interface FileState {
-  content: string;
-  filePath: string | null;
-  hasUnsavedChanges: boolean;
-}
-```
+**CRITICAL: Centralized File Opening Architecture**
+
+All file opening operations MUST use the centralized utility in `src/utils/fileOpening.ts`. This ensures:
+1. **No duplicate tabs**: Files are checked against existing documents before opening
+2. **Main window only**: Files from OS (Finder/Explorer, "Open With", drag-and-drop) ALWAYS open as tabs in the main window, never in detached windows
+3. **Consistent behavior**: Manual File > Open, OS file actions, session restore, and recent files all use the same logic
+
+**Key Functions:**
+- `openFileInMainWindow(filePath, content, timestamp, activeDoc)` - Core function with duplicate detection
+- `openFileByPath(filePath, activeDoc)` - Convenience wrapper that reads file content
+
+**Usage Locations:**
+- Manual file opening: `openFile()` callback in App.tsx
+- OS file opening (runtime): `file://open-request` event listener in App.tsx
+- OS file opening (startup): Pending files handler in initialization
+- Session restore: Session restoration loop
+- Single-instance plugin: Emits `file://open-request` when second instance attempted
+
+**Backend Integration:**
+- `RunEvent::Opened` in lib.rs: Handles OS file associations, emits `file://open-request`
+- `tauri-plugin-single-instance`: Prevents multiple instances, emits `file://open-request` for second instance file opens
 
 Recent files (max 10) persist to localStorage using key: `markdoc-recent-files`
 
