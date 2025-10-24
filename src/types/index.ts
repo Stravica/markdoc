@@ -17,6 +17,12 @@ export interface WindowPreferences {
   editorSize: WindowSize | null;
 }
 
+export interface SessionState {
+  openFilePaths: string[];  // File paths of documents that were open
+  activeFilePath: string | null;  // Which file was active
+  editModes: Record<string, boolean>;  // Edit modes keyed by file path
+}
+
 // ===== Multi-document & Tab Management Types =====
 
 export type DocumentId = string;

@@ -13,7 +13,7 @@ import { ExportOverlay } from './components/ExportOverlay';
 import { useTheme } from './hooks/useTheme';
 import { useMarkdownTheme } from './hooks/useMarkdownTheme';
 import { useWindowResize } from './hooks/useWindowResize';
-import { Document, DocumentId, TabInfo, RegistryState, DocumentUpdate } from './types';
+import { Document, DocumentId, TabInfo, RegistryState, DocumentUpdate, SessionState } from './types';
 import { createDetachedWindow } from './utils/windowManager';
 import { sanitizeFilename } from './utils/fileUtils';
 import { generatePdfHtml } from './utils/pdfExport';
@@ -24,6 +24,39 @@ const RECENT_FILES_KEY = 'markdoc-recent-files';
 const MAX_RECENT_FILES = 10;
 const WINDOW_PREFS_KEY = 'markdoc-window-prefs';
 const WELCOME_SHOWN_KEY = 'markdoc-welcome-shown';
+const SESSION_STATE_KEY = 'markdoc-session-state';
+
+// Session state utility functions
+function saveSessionState(openFilePaths: string[], activeFilePath: string | null, editModes: Record<string, boolean>): void {
+  try {
+    const sessionState: SessionState = {
+      openFilePaths,
+      activeFilePath,
+      editModes,
+    };
+    localStorage.setItem(SESSION_STATE_KEY, JSON.stringify(sessionState));
+  } catch (error) {
+    console.error('Failed to save session state:', error);
+  }
+}
+
+function loadSessionState(): SessionState | null {
+  try {
+    const stored = localStorage.getItem(SESSION_STATE_KEY);
+    if (!stored) {
+      return null;
+    }
+    const parsed = JSON.parse(stored) as SessionState;
+    // Validate structure
+    if (Array.isArray(parsed.openFilePaths) && typeof parsed.editModes === 'object') {
+      return parsed;
+    }
+    return null;
+  } catch (error) {
+    console.error('Failed to load session state:', error);
+    return null;
+  }
+}
 
 function App() {
   // Multi-document state
@@ -114,15 +147,91 @@ function App() {
       initializedRef.current = true;
 
       try {
-        const docs = await invoke<Document[]>('get_all_documents');
-
-        // Check if we should show the welcome document BEFORE creating empty document
-        // Show welcome only on first run (when flag is not set)
+        // Check if we should show the welcome document
         const welcomeShown = localStorage.getItem(WELCOME_SHOWN_KEY);
         const shouldShowWelcome = !welcomeShown;
 
-        if (docs.length === 0) {
-          // If we should show welcome, open it directly instead of creating empty document
+        // Try to restore session first (always, regardless of backend state)
+        const savedSession = loadSessionState();
+        console.log('[Session] Loaded session state:', savedSession);
+        let sessionRestored = false;
+
+        if (savedSession && savedSession.openFilePaths.length > 0) {
+          console.log('[Session] Attempting to restore', savedSession.openFilePaths.length, 'files');
+          // Restore files from session
+          try {
+            const restoredDocIds: string[] = [];
+            const restoredEditModes: Record<string, boolean> = {};
+
+            for (const filePath of savedSession.openFilePaths) {
+              try {
+                console.log(`[Session] Restoring file: ${filePath}`);
+                // Try to read file content (will throw if file doesn't exist)
+                const content = await readTextFile(filePath);
+
+                // Get file's actual last modified time
+                let fileModifiedTime = Date.now();
+                try {
+                  fileModifiedTime = await invoke<number>('get_file_modified_time', { filePath });
+                } catch (error) {
+                  // Use current time if unable to get file modified time
+                }
+
+                // Create document
+                const docId = await invoke<string>('create_document', {
+                  content,
+                  filePath,
+                });
+
+                // Mark as saved with file's actual modified time
+                await invoke('mark_document_saved', {
+                  docId: docId,
+                  timestamp: fileModifiedTime,
+                });
+
+                restoredDocIds.push(docId);
+
+                // Restore edit mode for this file
+                if (savedSession.editModes[filePath] !== undefined) {
+                  restoredEditModes[docId] = savedSession.editModes[filePath];
+                }
+              } catch (error) {
+                console.warn(`[Session] Skipping file ${filePath} (may have been deleted or moved):`, error);
+              }
+            }
+
+            // Set active document (prefer saved active file, fallback to first restored)
+            if (restoredDocIds.length > 0) {
+              sessionRestored = true;
+              let activeDocId = restoredDocIds[0];
+
+              // Try to find and activate the previously active file
+              if (savedSession.activeFilePath) {
+                const docs = await invoke<Document[]>('get_all_documents');
+                const activeDoc = docs.find(d => d.file_path === savedSession.activeFilePath);
+                if (activeDoc) {
+                  activeDocId = activeDoc.id;
+                }
+              }
+
+              await invoke('set_active_document', { docId: activeDocId });
+
+              // Restore edit modes
+              setEditModes(restoredEditModes);
+              console.log(`[Session] Successfully restored ${restoredDocIds.length} files`);
+            } else {
+              console.log('[Session] No files were successfully restored');
+            }
+          } catch (error) {
+            console.error('[Session] Error restoring session:', error);
+            sessionRestored = false;
+          }
+        } else {
+          console.log('[Session] No saved session found or session is empty');
+        }
+
+        // If session wasn't restored, fall back to welcome/empty document
+        if (!sessionRestored) {
           if (shouldShowWelcome) {
             try {
               // Create new document with welcome content (no file path, embedded content)
@@ -160,45 +269,6 @@ function App() {
             });
             // Set it as active
             await invoke('set_active_document', { docId: docId });
-          }
-        } else {
-          // Documents already exist, load them
-          setDocuments(docs);
-          const activeId = await invoke<string | null>('get_active_document_id');
-          if (activeId) {
-            setActiveDocumentId(activeId);
-          } else if (docs.length > 0) {
-            // If no active document but we have documents, activate the first one
-            await invoke('set_active_document', { docId: docs[0].id });
-            setActiveDocumentId(docs[0].id);
-          }
-
-          // If documents exist but we should show welcome, open it in a new tab
-          if (shouldShowWelcome) {
-            setTimeout(async () => {
-              try {
-                // Create new document with welcome content (no file path, embedded content)
-                const docId = await invoke<string>('create_document', {
-                  content: WELCOME_CONTENT,
-                  filePath: null,
-                });
-
-                // Mark as saved (it's a read-only guide)
-                const fileModifiedTime = Date.now();
-                await invoke('mark_document_saved', {
-                  docId: docId,
-                  timestamp: fileModifiedTime,
-                });
-
-                // Set as active
-                await invoke('set_active_document', { docId: docId });
-
-                // Mark welcome as shown
-                localStorage.setItem(WELCOME_SHOWN_KEY, 'true');
-              } catch (error) {
-                console.error('Error creating welcome document:', error);
-              }
-            }, 500);
           }
         }
       } catch (error) {
@@ -274,6 +344,34 @@ function App() {
     }
     localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(recentFiles));
   }, [recentFiles]);
+
+  // Auto-save session state when documents or edit modes change (skip initial mount)
+  useEffect(() => {
+    // Skip on initial mount to avoid saving before session restoration
+    if (!initializedRef.current) {
+      console.log('[Session] Skipping auto-save - not initialized yet');
+      return;
+    }
+
+    // Extract file paths from documents (only those with actual file paths)
+    const openFilePaths = documents
+      .filter(doc => doc.file_path !== null)
+      .map(doc => doc.file_path as string);
+
+    // Get active file path
+    const activeFilePath = activeDocument?.file_path || null;
+
+    // Build edit modes keyed by file path
+    const editModesByPath: Record<string, boolean> = {};
+    documents.forEach(doc => {
+      if (doc.file_path && editModes[doc.id] !== undefined) {
+        editModesByPath[doc.file_path] = editModes[doc.id];
+      }
+    });
+
+    console.log('[Session] Auto-saving session:', { openFilePaths, activeFilePath, editModesByPath });
+    saveSessionState(openFilePaths, activeFilePath, editModesByPath);
+  }, [documents, activeDocument, editModes]);
 
   // Update window title when active document changes
   useEffect(() => {
@@ -1217,6 +1315,37 @@ function App() {
       }
     };
   }, [documents, optimisticDirty]);
+
+  // Backup: Save session state on window unload
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      console.log('[Session] beforeunload event fired - saving session');
+      // Extract file paths from documents (only those with actual file paths)
+      const openFilePaths = documents
+        .filter(doc => doc.file_path !== null)
+        .map(doc => doc.file_path as string);
+
+      // Get active file path
+      const activeFilePath = activeDocument?.file_path || null;
+
+      // Build edit modes keyed by file path
+      const editModesByPath: Record<string, boolean> = {};
+      documents.forEach(doc => {
+        if (doc.file_path && editModes[doc.id] !== undefined) {
+          editModesByPath[doc.file_path] = editModes[doc.id];
+        }
+      });
+
+      console.log('[Session] beforeunload saving:', { openFilePaths, activeFilePath, editModesByPath });
+      saveSessionState(openFilePaths, activeFilePath, editModesByPath);
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [documents, activeDocument, editModes]);
 
   return (
     <div className="h-screen w-screen" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
