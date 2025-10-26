@@ -3,15 +3,19 @@ mod export;
 
 use document::{broadcast_document_update, broadcast_registry_state, Document, DocumentId, ManagedDocumentRegistry, WindowLabel};
 use serde::Serialize;
-use std::{collections::HashMap, fs, path::Path, sync::{Arc, Mutex, atomic::AtomicBool}, time::UNIX_EPOCH};
+use std::{collections::{HashMap, HashSet}, fs, path::Path, sync::{Arc, Mutex, atomic::AtomicBool}, time::UNIX_EPOCH};
 use tauri::{
     menu::{MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder},
     AppHandle, Emitter, Manager, State, Wry,
 };
 
 // State for storing files opened via "Open With" before frontend is ready
+// Also tracks processed files to prevent duplicates from multiple RunEvent::Opened calls
 #[derive(Default)]
-struct OpenedFilesState(Mutex<Vec<String>>);
+struct OpenedFilesState {
+    pending_files: Mutex<Vec<String>>,
+    processed_files: Mutex<HashSet<String>>,
+}
 
 #[derive(Clone)]
 struct MenuHandles {
@@ -619,7 +623,7 @@ fn get_file_modified_time(file_path: String) -> Result<i64, String> {
 #[tauri::command]
 fn get_pending_opened_files(state: State<OpenedFilesState>) -> Result<Vec<String>, String> {
     let mut files = state
-        .0
+        .pending_files
         .lock()
         .map_err(|_| "Failed to lock opened files state".to_string())?;
 
@@ -1205,21 +1209,54 @@ pub fn run() {
 
                     println!("[Tauri] Extracted {} file paths", file_paths.len());
 
+                    let opened_state = app_handle.state::<OpenedFilesState>();
+
+                    // Filter out files that have already been processed (deduplication)
+                    let mut processed_files = opened_state.processed_files.lock().expect("Failed to lock processed files");
+                    let new_files: Vec<String> = file_paths.into_iter()
+                        .filter(|path| {
+                            if processed_files.contains(path) {
+                                println!("[Tauri] Skipping already processed file: {}", path);
+                                false
+                            } else {
+                                println!("[Tauri] Marking file as processed: {}", path);
+                                processed_files.insert(path.clone());
+                                true
+                            }
+                        })
+                        .collect();
+
+                    if new_files.is_empty() {
+                        println!("[Tauri] All files already processed, ignoring duplicate RunEvent::Opened");
+                        return;
+                    }
+
+                    println!("[Tauri] Processing {} new files (filtered from duplicates)", new_files.len());
+
                     // Check if main window exists (app is already initialized)
                     if let Some(window) = app_handle.get_webview_window("main") {
                         // App is running - emit event to frontend
-                        println!("[Tauri] App is running, emitting file://open-request with {} paths", file_paths.len());
-                        if let Err(e) = window.emit("file://open-request", &file_paths) {
+                        // Check if there are pending files to merge
+                        let mut pending_files = opened_state.pending_files.lock().expect("Failed to lock pending files");
+
+                        let mut all_files = new_files.clone();
+                        if !pending_files.is_empty() {
+                            println!("[Tauri] Found {} pending files, merging with {} new files",
+                                pending_files.len(), new_files.len());
+                            all_files.extend(pending_files.drain(..));
+                        }
+
+                        println!("[Tauri] App is running, emitting file://open-request with {} total paths", all_files.len());
+                        if let Err(e) = window.emit("file://open-request", &all_files) {
                             println!("[Tauri] Failed to emit file://open-request: {:?}", e);
                         } else {
                             println!("[Tauri] Successfully emitted file://open-request");
                         }
                     } else {
                         // App is starting - store files for initialization pickup
-                        println!("[Tauri] App is starting, storing {} files in OpenedFilesState", file_paths.len());
-                        let opened_state = app_handle.state::<OpenedFilesState>();
-                        let mut files = opened_state.0.lock().expect("Failed to lock opened files state");
-                        files.extend(file_paths);
+                        println!("[Tauri] App is starting, storing {} files in OpenedFilesState", new_files.len());
+                        let mut pending_files = opened_state.pending_files.lock().expect("Failed to lock pending files");
+                        pending_files.extend(new_files);
                     }
                 }
                 _ => {}
