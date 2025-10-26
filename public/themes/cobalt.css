@@ -1,8 +1,8 @@
 /* MarkDoc Cobalt Theme */
 
 [data-theme="cobalt"] {
-  background-color: #ffffff;
-  color: #1a1a1a;
+  background-color: #f8f9fb;
+  color: #1a1e24;
 }
 
 /* Theme CSS custom properties - COBALT Light */
@@ -16,6 +16,13 @@
   --md-blockquote-text: #5a6b7d;
   --md-table-border: #d0ddf0;
   --md-table-header-bg: #f3f6fa;
+  --md-bg: #f8f9fb;
+  --md-text: #1a1e24;
+  --md-heading-primary: #003580;
+  --md-heading-secondary: #1a3d6b;
+  --md-strong: #0047ab;
+  background-color: var(--md-bg);
+  color: var(--md-text);
 }
 
 [data-theme="cobalt"] .markdown-body a {
@@ -24,6 +31,27 @@
 
 [data-theme="cobalt"] .markdown-body a:hover {
   color: var(--md-accent-hover);
+}
+
+[data-theme="cobalt"] .markdown-body h1 {
+  color: var(--md-heading-primary);
+}
+
+[data-theme="cobalt"] .markdown-body h2,
+[data-theme="cobalt"] .markdown-body h3,
+[data-theme="cobalt"] .markdown-body h4,
+[data-theme="cobalt"] .markdown-body h5,
+[data-theme="cobalt"] .markdown-body h6 {
+  color: var(--md-heading-secondary);
+}
+
+[data-theme="cobalt"] .markdown-body p {
+  color: var(--md-text);
+}
+
+[data-theme="cobalt"] .markdown-body strong,
+[data-theme="cobalt"] .markdown-body b {
+  color: var(--md-strong);
 }
 
 [data-theme="cobalt"] .markdown-body code {
@@ -73,8 +101,8 @@
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
   [data-theme="cobalt"] {
-    background-color: #1a1a1a;
-    color: #e5e5e5;
+    background-color: #161a20;
+    color: #d8dee6;
   }
 
   [data-theme="cobalt"] .markdown-body {
@@ -87,6 +115,13 @@
     --md-blockquote-text: #8fa3b8;
     --md-table-border: #2d3f55;
     --md-table-header-bg: #1a2534;
+    --md-bg: #161a20;
+    --md-text: #d8dee6;
+    --md-heading-primary: #6ba3d9;
+    --md-heading-secondary: #8fa3b8;
+    --md-strong: #4d8fcc;
+    background-color: var(--md-bg);
+    color: var(--md-text);
   }
 
   .theme-cobalt .token.comment,

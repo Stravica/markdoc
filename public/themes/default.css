@@ -1,7 +1,7 @@
 /* MarkDoc Default Theme */
 
 [data-theme="default"] {
-  background-color: #ffffff;
+  background-color: #fafafa;
   color: #1a1a1a;
 }
 
@@ -16,6 +16,13 @@
   --md-blockquote-text: #666;
   --md-table-border: #d0d0d0;
   --md-table-header-bg: #f5f5f5;
+  --md-bg: #fafafa;
+  --md-text: #1a1a1a;
+  --md-heading-primary: #00539f;
+  --md-heading-secondary: #2d2d2d;
+  --md-strong: #0066cc;
+  background-color: var(--md-bg);
+  color: var(--md-text);
 }
 
 [data-theme="default"] .markdown-body a {
@@ -24,6 +31,27 @@
 
 [data-theme="default"] .markdown-body a:hover {
   color: var(--md-accent-hover);
+}
+
+[data-theme="default"] .markdown-body h1 {
+  color: var(--md-heading-primary);
+}
+
+[data-theme="default"] .markdown-body h2,
+[data-theme="default"] .markdown-body h3,
+[data-theme="default"] .markdown-body h4,
+[data-theme="default"] .markdown-body h5,
+[data-theme="default"] .markdown-body h6 {
+  color: var(--md-heading-secondary);
+}
+
+[data-theme="default"] .markdown-body p {
+  color: var(--md-text);
+}
+
+[data-theme="default"] .markdown-body strong,
+[data-theme="default"] .markdown-body b {
+  color: var(--md-strong);
 }
 
 [data-theme="default"] .markdown-body code {
@@ -93,7 +121,7 @@
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
   [data-theme="default"] {
-    background-color: #1a1a1a;
+    background-color: #1c1c1c;
     color: #e5e5e5;
   }
 
@@ -107,6 +135,13 @@
     --md-blockquote-text: #999;
     --md-table-border: #404040;
     --md-table-header-bg: #2a2a2a;
+    --md-bg: #1c1c1c;
+    --md-text: #e5e5e5;
+    --md-heading-primary: #6ba9ff;
+    --md-heading-secondary: #c8c8c8;
+    --md-strong: #4d9fff;
+    background-color: var(--md-bg);
+    color: var(--md-text);
   }
 
   .theme-default .token.comment,

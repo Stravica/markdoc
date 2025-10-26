@@ -272,11 +272,11 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   return (
     <div
       ref={setScrollContainerRef}
-      className="h-screen overflow-auto bg-white dark:bg-gray-900"
+      className={`h-screen overflow-auto theme-${theme}`}
       onScroll={handleScroll}
       style={{ position: 'relative' }}
     >
-      <div className={`max-w-4xl mx-auto px-8 py-4 theme-${theme}`}>
+      <div className="max-w-4xl mx-auto px-8 py-4">
         <div
           ref={setContentRef}
           className={`markdown-body prose dark:prose-invert max-w-none ${isWelcomeMessage ? 'welcome-message' : ''}`}
