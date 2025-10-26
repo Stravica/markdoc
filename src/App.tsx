@@ -85,6 +85,14 @@ function App() {
   const [exportInProgress, setExportInProgress] = useState(false);
   const [exportProgress, setExportProgress] = useState({ stage: '', percent: 0 });
 
+  // Add file to recent files list (declared early since used in initialization)
+  const addToRecentFiles = useCallback((filePath: string) => {
+    setRecentFiles((prev) => {
+      const filtered = prev.filter((f) => f !== filePath);
+      return [filePath, ...filtered].slice(0, MAX_RECENT_FILES);
+    });
+  }, []);
+
   const handlersRef = useRef({
     handleNew: () => {},
     handleOpen: () => {},
@@ -265,6 +273,9 @@ function App() {
               // Set to view mode (not edit mode)
               setEditModes(prev => ({ ...prev, [result.docId]: false }));
 
+              // Add to recent files (files opened via OS should appear in recent files)
+              addToRecentFiles(filePath);
+
               console.log('[Init] Successfully opened file:', filePath);
             } catch (error) {
               console.error('[Init] Failed to open file:', filePath, error);
@@ -322,8 +333,7 @@ function App() {
     };
 
     void initializeDocuments();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Empty deps: initialization runs once on mount
+  }, [addToRecentFiles]); // Only runs once due to initializedRef guard
 
   // Listen for registry state updates from backend
   useEffect(() => {
@@ -587,14 +597,6 @@ function App() {
     return () => {
       mounted = false;
     };
-  }, []);
-
-  // Add file to recent files list
-  const addToRecentFiles = useCallback((filePath: string) => {
-    setRecentFiles((prev) => {
-      const filtered = prev.filter((f) => f !== filePath);
-      return [filePath, ...filtered].slice(0, MAX_RECENT_FILES);
-    });
   }, []);
 
   const confirmUnsavedChanges = useCallback(async () => {
@@ -1304,6 +1306,9 @@ function App() {
             // Set to view mode (not edit mode)
             setEditModes(prev => ({ ...prev, [result.docId]: false }));
 
+            // Add to recent files (files opened via OS should appear in recent files)
+            addToRecentFiles(filePath);
+
             console.log('[Runtime] Successfully opened file:', filePath);
           } catch (error) {
             console.error('[Runtime] Failed to open file:', filePath, error);
@@ -1319,7 +1324,7 @@ function App() {
         unlisten();
       }
     };
-  }, []); // Empty dependency array - only set up once
+  }, [addToRecentFiles]); // Include addToRecentFiles for recent files tracking
 
   // Handle window close request - prevent closing with unsaved changes
   useEffect(() => {

@@ -2,6 +2,7 @@ mod document;
 mod export;
 
 use document::{broadcast_document_update, broadcast_registry_state, Document, DocumentId, ManagedDocumentRegistry, WindowLabel};
+use serde::Serialize;
 use std::{collections::HashMap, fs, path::Path, sync::{Arc, Mutex, atomic::AtomicBool}, time::UNIX_EPOCH};
 use tauri::{
     menu::{MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder},
@@ -60,6 +61,26 @@ impl ExportState {
             in_progress: Arc::new(Mutex::new(false)),
             cancel_token: Arc::new(Mutex::new(None)),
         }
+    }
+}
+
+#[derive(Serialize)]
+struct VersionInfo {
+    version: String,
+    build_hash: String,
+    full_version: String,
+}
+
+#[tauri::command]
+fn get_app_version() -> VersionInfo {
+    let version = env!("CARGO_PKG_VERSION");
+    let build_hash = option_env!("GIT_COMMIT_HASH").unwrap_or("unknown");
+    let full_version = format!("{} (build {})", version, build_hash);
+
+    VersionInfo {
+        version: version.to_string(),
+        build_hash: build_hash.to_string(),
+        full_version,
     }
 }
 
@@ -785,6 +806,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_os::init())
         .invoke_handler(tauri::generate_handler![
+            get_app_version,
             update_menu_state,
             update_recent_files_menu,
             update_window_list_menu,
@@ -914,7 +936,11 @@ pub fn run() {
                     None,
                     Some(tauri::menu::AboutMetadata {
                         name: Some("MarkDoc".to_string()),
-                        version: Some(env!("CARGO_PKG_VERSION").to_string()),
+                        version: Some({
+                            let version = env!("CARGO_PKG_VERSION");
+                            let git_hash = option_env!("GIT_COMMIT_HASH").unwrap_or("unknown");
+                            format!("{} (build {})", version, git_hash)
+                        }),
                         copyright: Some("Copyright © 2025 Stravica".to_string()),
                         ..Default::default()
                     }),
