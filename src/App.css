@@ -358,13 +358,14 @@ body {
   background: transparent;
   border: none;
   border-radius: 4px;
-  color: #333;
+  color: #666;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: all 0.15s ease;
 }
 
 .toolbar-button:hover:not(:disabled) {
   background-color: rgba(0, 0, 0, 0.05);
+  color: #333;
 }
 
 .toolbar-button:active:not(:disabled) {
@@ -387,11 +388,12 @@ body {
 
 @media (prefers-color-scheme: dark) {
   .toolbar-button {
-    color: #e5e5e5;
+    color: #888;
   }
 
   .toolbar-button:hover:not(:disabled) {
     background-color: rgba(255, 255, 255, 0.1);
+    color: #e5e5e5;
   }
 
   .toolbar-button:active:not(:disabled) {
@@ -631,8 +633,7 @@ body {
   height: 100%;
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
-  overflow-y: visible;
+  overflow: visible;
 }
 
 .tab-list {
@@ -1757,5 +1758,344 @@ body {
 
   .scroll-to-top-button:active {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* Tab Scroll Controls */
+.tab-list-container {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  overflow: visible;
+}
+
+.tab-list {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+  position: relative;
+}
+
+.tab-list::-webkit-scrollbar {
+  display: none; /* Chrome, Safari and Opera */
+}
+
+.tab-scroll-button {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(to right, rgba(232, 232, 232, 0.95), rgba(232, 232, 232, 0.8));
+  border: none;
+  cursor: pointer;
+  z-index: 10;
+  transition: opacity 0.2s ease;
+  padding: 0;
+}
+
+.tab-scroll-button:hover:not(.disabled) {
+  background: linear-gradient(to right, rgba(232, 232, 232, 1), rgba(232, 232, 232, 0.9));
+}
+
+.tab-scroll-button.disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.tab-scroll-left {
+  left: 0;
+  background: linear-gradient(to right, rgba(232, 232, 232, 0.95), transparent);
+}
+
+.tab-scroll-right {
+  right: 0;
+  background: linear-gradient(to left, rgba(232, 232, 232, 0.95), transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab-scroll-button {
+    background: linear-gradient(to right, rgba(37, 37, 37, 0.95), rgba(37, 37, 37, 0.8));
+  }
+
+  .tab-scroll-button:hover:not(.disabled) {
+    background: linear-gradient(to right, rgba(37, 37, 37, 1), rgba(37, 37, 37, 0.9));
+  }
+
+  .tab-scroll-left {
+    background: linear-gradient(to right, rgba(37, 37, 37, 0.95), transparent);
+  }
+
+  .tab-scroll-right {
+    background: linear-gradient(to left, rgba(37, 37, 37, 0.95), transparent);
+  }
+}
+
+/* Fade gradients for tab overflow */
+.tab-bar::before,
+.tab-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 20px;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.tab-bar::before {
+  left: 0;
+  background: linear-gradient(to right, rgba(232, 232, 232, 1), transparent);
+}
+
+.tab-bar::after {
+  right: 0;
+  background: linear-gradient(to left, rgba(232, 232, 232, 1), transparent);
+}
+
+.tab-bar.has-scroll-left::before,
+.tab-bar.has-scroll-right::after {
+  opacity: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab-bar::before {
+    background: linear-gradient(to right, rgba(37, 37, 37, 1), transparent);
+  }
+
+  .tab-bar::after {
+    background: linear-gradient(to left, rgba(37, 37, 37, 1), transparent);
+  }
+}
+
+/* Open Tabs Dropdown */
+.open-tabs-dropdown {
+  position: relative;
+  display: inline-flex;
+  overflow: visible;
+}
+
+.open-tabs-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+  color: #666;
+  transition: all 0.15s ease;
+}
+
+.open-tabs-button:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: #333;
+}
+
+.open-tabs-button:active {
+  background-color: rgba(0, 0, 0, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  .open-tabs-button {
+    color: #888;
+  }
+
+  .open-tabs-button:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #e5e5e5;
+  }
+
+  .open-tabs-button:active {
+    background-color: rgba(255, 255, 255, 0.15);
+  }
+}
+
+.open-tabs-popup {
+  background: white;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 280px;
+  max-width: 400px;
+  max-height: 400px;
+  overflow-y: auto;
+  z-index: 1000;
+  padding: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .open-tabs-popup {
+    background: #2a2a2a;
+    border-color: #404040;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+}
+
+.open-tabs-empty {
+  padding: 12px 16px;
+  color: #666;
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  .open-tabs-empty {
+    color: #888;
+  }
+}
+
+.open-tabs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.open-tab-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease;
+  position: relative;
+}
+
+.open-tab-item:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.open-tab-item-active {
+  background-color: rgba(0, 102, 204, 0.1);
+}
+
+.open-tab-item-active:hover {
+  background-color: rgba(0, 102, 204, 0.15);
+}
+
+@media (prefers-color-scheme: dark) {
+  .open-tab-item:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .open-tab-item-active {
+    background-color: rgba(77, 159, 255, 0.2);
+  }
+
+  .open-tab-item-active:hover {
+    background-color: rgba(77, 159, 255, 0.25);
+  }
+}
+
+.open-tab-icon {
+  flex-shrink: 0;
+  color: #666;
+}
+
+@media (prefers-color-scheme: dark) {
+  .open-tab-icon {
+    color: #888;
+  }
+}
+
+.open-tab-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.open-tab-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+}
+
+.open-tab-dirty {
+  color: #ff9500;
+  margin-right: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .open-tab-name {
+    color: #e5e5e5;
+  }
+
+  .open-tab-dirty {
+    color: #ff9f0a;
+  }
+}
+
+.open-tab-path {
+  font-size: 11px;
+  color: #666;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+  .open-tab-path {
+    color: #888;
+  }
+}
+
+.open-tab-active-indicator {
+  flex-shrink: 0;
+  color: #0066cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  .open-tab-active-indicator {
+    color: #4d9fff;
+  }
+}
+
+/* Updated Recent Files Dropdown with Clock Icon */
+.recent-files-clock {
+  color: currentColor;
+}
+
+/* Dropdown Title Styling */
+.dropdown-title {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #666;
+  border-bottom: 1px solid #e0e0e0;
+  margin-bottom: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .dropdown-title {
+    color: #999;
+    border-bottom-color: #404040;
   }
 }

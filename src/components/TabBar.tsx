@@ -2,6 +2,8 @@ import { useState, useRef } from 'react';
 import { DocumentId, TabInfo } from '../types';
 import { Tooltip } from './Tooltip';
 import { RecentFilesDropdown } from './RecentFilesDropdown';
+import OpenTabsDropdown from './OpenTabsDropdown';
+import TabScrollControls from './TabScrollControls';
 
 interface TabBarProps {
   tabs: TabInfo[];
@@ -33,6 +35,7 @@ export function TabBar({
   const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
   const [wasDroppedOnTab, setWasDroppedOnTab] = useState(false);
   const tabBarRef = useRef<HTMLDivElement>(null);
+  const tabListRef = useRef<HTMLDivElement>(null);
 
   const DETACH_THRESHOLD = 100; // pixels to drag vertically before detaching
 
@@ -98,8 +101,10 @@ export function TabBar({
   return (
     <div ref={tabBarRef} className="tab-bar-wrapper">
       <div className="tab-bar">
-        <div className="tab-list">
-          {tabs.map((tab, index) => {
+        <div className="tab-list-container">
+          <TabScrollControls containerRef={tabListRef} activeTabId={activeTabId ?? undefined} />
+          <div ref={tabListRef} className="tab-list">
+            {tabs.map((tab, index) => {
             const isActive = tab.id === activeTabId;
             const isDragging = draggedIndex === index;
             const isDragOver = dragOverIndex === index;
@@ -107,6 +112,7 @@ export function TabBar({
             return (
               <div
                 key={tab.id}
+                data-tab-id={tab.id}
                 className={`tab ${isActive ? 'tab-active' : ''} ${isDragging ? 'tab-dragging' : ''} ${isDragOver ? 'tab-drag-over' : ''}`}
                 draggable
                 onClick={() => onTabClick(tab.id)}
@@ -136,10 +142,26 @@ export function TabBar({
                 </button>
               </div>
             );
-          })}
+            })}
+          </div>
         </div>
         <div className="tab-bar-new-button">
-          <Tooltip content="New (Cmd+N)">
+          <OpenTabsDropdown
+            tabs={tabs.map(tab => ({
+              id: tab.id,
+              title: tab.title,
+              path: tab.path || tab.title,
+              isDirty: tab.isDirty,
+              isActive: tab.id === activeTabId
+            }))}
+            onTabClick={onTabClick}
+          />
+          <div className="toolbar-separator" />
+          <RecentFilesDropdown
+            recentFiles={recentFiles}
+            onSelectFile={onSelectRecentFile}
+          />
+          <Tooltip content="New (Cmd+N)" position="below">
             <button
               className="toolbar-button"
               onClick={onNew}
@@ -151,11 +173,7 @@ export function TabBar({
               </svg>
             </button>
           </Tooltip>
-          <RecentFilesDropdown
-            recentFiles={recentFiles}
-            onSelectFile={onSelectRecentFile}
-          />
-          <Tooltip content="Help">
+          <Tooltip content="Help" position="below">
             <button
               className="toolbar-button"
               onClick={onHelp}

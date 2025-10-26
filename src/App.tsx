@@ -142,6 +142,7 @@ function App() {
     return {
       id: doc.id,
       title,
+      path: doc.file_path || undefined,
       isDirty: doc.has_unsaved_changes || optimisticDirty.has(doc.id),
       isActive: doc.id === activeDocumentId,
     };

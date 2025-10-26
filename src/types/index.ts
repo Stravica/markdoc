@@ -38,6 +38,7 @@ export interface Document {
 export interface TabInfo {
   id: DocumentId;
   title: string;
+  path?: string;
   isDirty: boolean;
   isActive: boolean;
 }

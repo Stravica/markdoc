@@ -4,11 +4,12 @@ interface TooltipProps {
   content: string;
   children: ReactNode;
   delay?: number;
+  position?: 'auto' | 'below' | 'above';
 }
 
-export function Tooltip({ content, children, delay = 300 }: TooltipProps) {
+export function Tooltip({ content, children, delay = 300, position: verticalPos = 'auto' }: TooltipProps) {
   const [isVisible, setIsVisible] = useState(false);
-  const [position, setPosition] = useState<'center' | 'left' | 'right'>('center');
+  const [horizontalPosition, setHorizontalPosition] = useState<'center' | 'left' | 'right'>('center');
   const [verticalPosition, setVerticalPosition] = useState<'below' | 'above'>('below');
   const timeoutRef = useRef<number | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -24,7 +25,7 @@ export function Tooltip({ content, children, delay = 300 }: TooltipProps) {
       clearTimeout(timeoutRef.current);
     }
     setIsVisible(false);
-    setPosition('center');
+    setHorizontalPosition('center');
     setVerticalPosition('below');
   };
 
@@ -36,27 +37,34 @@ export function Tooltip({ content, children, delay = 300 }: TooltipProps) {
       const windowHeight = window.innerHeight;
       const padding = 8;
 
-      // Check vertical position - if element is in bottom 20% of viewport, show tooltip above
-      if (wrapperRect.bottom > windowHeight * 0.8) {
+      // Check vertical position based on prop or auto-detect
+      if (verticalPos === 'below') {
+        setVerticalPosition('below');
+      } else if (verticalPos === 'above') {
         setVerticalPosition('above');
       } else {
-        setVerticalPosition('below');
+        // Auto mode: if element is in bottom 20% of viewport, show tooltip above
+        if (wrapperRect.bottom > windowHeight * 0.8) {
+          setVerticalPosition('above');
+        } else {
+          setVerticalPosition('below');
+        }
       }
 
       // Check if tooltip overflows on the left
       if (tooltipRect.left < padding) {
-        setPosition('left');
+        setHorizontalPosition('left');
       }
       // Check if tooltip overflows on the right
       else if (tooltipRect.right > windowWidth - padding) {
-        setPosition('right');
+        setHorizontalPosition('right');
       }
       // Otherwise center it
       else {
-        setPosition('center');
+        setHorizontalPosition('center');
       }
     }
-  }, []);
+  }, [verticalPos]);
 
   useEffect(() => {
     return () => {
@@ -77,7 +85,7 @@ export function Tooltip({ content, children, delay = 300 }: TooltipProps) {
       {isVisible && (
         <div
           ref={tooltipRefCallback}
-          className={`tooltip tooltip-${position} tooltip-${verticalPosition}`}
+          className={`tooltip tooltip-${horizontalPosition} tooltip-${verticalPosition}`}
         >
           {content}
         </div>
