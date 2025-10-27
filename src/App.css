@@ -2370,10 +2370,14 @@ body {
   justify-content: center;
   background: linear-gradient(to right, rgba(232, 232, 232, 0.95), rgba(232, 232, 232, 0.8));
   border: none;
-  cursor: pointer;
   z-index: 10;
   transition: opacity 0.2s ease;
   padding: 0;
+  pointer-events: none;
+}
+
+.tab-scroll-button:not(.disabled) {
+  cursor: pointer;
 }
 
 .tab-scroll-button:hover:not(.disabled) {
@@ -2382,7 +2386,16 @@ body {
 
 .tab-scroll-button.disabled {
   opacity: 0.3;
-  cursor: default;
+}
+
+/* Make only the icon clickable */
+.tab-scroll-button:not(.disabled)::before {
+  content: '';
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .tab-scroll-left {
@@ -2393,9 +2406,6 @@ body {
 .tab-scroll-right {
   right: 0;
   background: linear-gradient(to left, rgba(232, 232, 232, 0.95), transparent);
-  width: 32px;
-  justify-content: flex-end;
-  padding-right: 4px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -2413,9 +2423,6 @@ body {
 
   .tab-scroll-right {
     background: linear-gradient(to left, rgba(37, 37, 37, 0.95), transparent);
-    width: 32px;
-    justify-content: flex-end;
-    padding-right: 4px;
   }
 }
 
