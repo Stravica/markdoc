@@ -13,6 +13,7 @@ import { ExportOverlay } from './components/ExportOverlay';
 import { useTheme } from './hooks/useTheme';
 import { useMarkdownTheme } from './hooks/useMarkdownTheme';
 import { useWindowResize } from './hooks/useWindowResize';
+import { useSidebarState } from './hooks/useSidebarState';
 import { Document, DocumentId, TabInfo, RegistryState, DocumentUpdate, SessionState } from './types';
 import { createDetachedWindow } from './utils/windowManager';
 import { sanitizeFilename } from './utils/fileUtils';
@@ -80,6 +81,7 @@ function App() {
   const captureViewerPositionRef = useRef<(() => number) | null>(null);
   const theme = useTheme();
   const [markdownTheme, setMarkdownTheme] = useMarkdownTheme();
+  const sidebar = useSidebarState();
 
   // Export state
   const [exportInProgress, setExportInProgress] = useState(false);
@@ -106,6 +108,7 @@ function App() {
     handleZoomIn: () => {},
     handleZoomOut: () => {},
     handleZoomReset: () => {},
+    handleToggleSidebar: () => {},
     handleThemeDefault: () => {},
     handleThemeCobalt: () => {},
     handleThemeSage: () => {},
@@ -897,6 +900,11 @@ function App() {
     handleZoomChange(1.0);
   }, [activeDocumentId, handleZoomChange]);
 
+  // Handle sidebar toggle
+  const handleToggleSidebar = useCallback(() => {
+    sidebar.toggleOpen();
+  }, [sidebar]);
+
   // Handle HTML export
   const handleExportHtml = useCallback(async () => {
     if (!activeDocument || exportInProgress) return;
@@ -930,11 +938,13 @@ function App() {
       setExportProgress({ stage: 'Loading theme CSS', percent: 30 });
 
       // Load theme CSS files from frontend (Vite serves them)
-      const [baseCSS, defaultCSS, cobaltCSS, sageCSS] = await Promise.all([
+      const [baseCSS, defaultCSS, cobaltCSS, sageCSS, amberCSS, slateCSS] = await Promise.all([
         fetch('/themes/base.css').then(r => r.text()),
         fetch('/themes/default.css').then(r => r.text()),
         fetch('/themes/cobalt.css').then(r => r.text()),
         fetch('/themes/sage.css').then(r => r.text()),
+        fetch('/themes/amber.css').then(r => r.text()),
+        fetch('/themes/slate.css').then(r => r.text()),
       ]);
 
       setExportProgress({ stage: 'Generating HTML', percent: 60 });
@@ -948,6 +958,8 @@ function App() {
         default: defaultCSS,
         cobalt: cobaltCSS,
         sage: sageCSS,
+        amber: amberCSS,
+        slate: slateCSS,
       };
 
       // Generate HTML via backend
@@ -1179,12 +1191,13 @@ function App() {
       handleZoomIn,
       handleZoomOut,
       handleZoomReset,
+      handleToggleSidebar,
       handleThemeDefault: () => setMarkdownTheme('default'),
       handleThemeCobalt: () => setMarkdownTheme('cobalt'),
       handleThemeSage: () => setMarkdownTheme('sage'),
       handleHelp,
     };
-  }, [handleClose, handleNew, handleOpen, handleSave, handleSaveAs, handleToggleMode, openFile, handleExportHtml, handleExportPdf, handleZoomIn, handleZoomOut, handleZoomReset, setMarkdownTheme, handleHelp]);
+  }, [handleClose, handleNew, handleOpen, handleSave, handleSaveAs, handleToggleMode, openFile, handleExportHtml, handleExportPdf, handleZoomIn, handleZoomOut, handleZoomReset, handleToggleSidebar, setMarkdownTheme, handleHelp]);
 
   useEffect(() => {
     const pending: { disposed: boolean; listeners: UnlistenFn[] } = {
@@ -1264,6 +1277,23 @@ function App() {
       pending.disposed = true;
       pending.listeners.forEach((unlisten) => unlisten());
       pending.listeners = [];
+    };
+  }, []);
+
+  // Listen for keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Cmd/Ctrl + \ to toggle sidebar
+      if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+        e.preventDefault();
+        handlersRef.current.handleToggleSidebar();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
@@ -1440,6 +1470,8 @@ function App() {
             onToggleAutosize={handleToggleAutosize}
             onToggleAutoScroll={handleToggleAutoScroll}
             onThemeChange={setMarkdownTheme}
+            sidebarOpen={sidebar.isOpen}
+            onToggleSidebar={handleToggleSidebar}
           />
         )}
       </div>
@@ -1454,12 +1486,18 @@ function App() {
             onZoomChange={handleZoomChange}
             initialScrollPosition={activeDocumentId ? scrollPositions[activeDocumentId] : null}
             autoScrollEnabled={windowPrefs.autoScroll}
+            sidebarOpen={sidebar.isOpen}
+            sidebarWidth={sidebar.width}
+            onSidebarResize={sidebar.setWidth}
           />
         ) : (
           <Viewer
             content={activeDocument?.content || ''}
             theme={markdownTheme}
             getCapturePositionCallback={(fn) => { captureViewerPositionRef.current = fn; }}
+            sidebarOpen={sidebar.isOpen}
+            sidebarWidth={sidebar.width}
+            onSidebarResize={sidebar.setWidth}
           />
         )}
       </div>

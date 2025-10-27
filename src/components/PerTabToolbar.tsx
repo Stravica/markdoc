@@ -5,7 +5,7 @@ interface PerTabToolbarProps {
   autosize: boolean;
   autoScroll: boolean;
   hasUnsavedChanges: boolean;
-  theme: 'default' | 'cobalt' | 'sage';
+  theme: 'default' | 'cobalt' | 'sage' | 'amber' | 'slate';
   onSave: () => void;
   onSaveAs: () => void;
   onExportHtml: () => void;
@@ -14,11 +14,13 @@ interface PerTabToolbarProps {
   onToggleMode: () => void;
   onToggleAutosize: () => void;
   onToggleAutoScroll: () => void;
-  onThemeChange: (theme: 'default' | 'cobalt' | 'sage') => void;
+  onThemeChange: (theme: 'default' | 'cobalt' | 'sage' | 'amber' | 'slate') => void;
   zoomLevel: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoomReset: () => void;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
 }
 
 export function PerTabToolbar({
@@ -40,6 +42,8 @@ export function PerTabToolbar({
   onZoomIn,
   onZoomOut,
   onZoomReset,
+  sidebarOpen,
+  onToggleSidebar,
 }: PerTabToolbarProps) {
   const saveDisabled = !hasUnsavedChanges;
   const zoomPercentage = Math.round(zoomLevel * 100);
@@ -47,7 +51,7 @@ export function PerTabToolbar({
   const zoomOutDisabled = zoomLevel <= 0.5;
 
   const handleThemeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    onThemeChange(e.target.value as 'default' | 'cobalt' | 'sage');
+    onThemeChange(e.target.value as 'default' | 'cobalt' | 'sage' | 'amber' | 'slate');
   };
 
   const handleExportChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -211,12 +215,26 @@ export function PerTabToolbar({
               )}
             </button>
           </Tooltip>
+          <Tooltip content={sidebarOpen ? 'Hide Content Sidebar (Cmd+\\)' : 'Show Content Sidebar (Cmd+\\)'}>
+            <button
+              className={`toolbar-button ${sidebarOpen ? 'toolbar-button-active' : ''}`}
+              onClick={onToggleSidebar}
+              aria-label={sidebarOpen ? 'Hide content sidebar' : 'Show content sidebar'}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                <line x1="9" y1="3" x2="9" y2="21" />
+              </svg>
+            </button>
+          </Tooltip>
           <div className="toolbar-separator" />
           <Tooltip content="Theme">
             <select className="theme-select" value={theme} onChange={handleThemeChange}>
               <option value="default">Default</option>
               <option value="cobalt">Cobalt</option>
               <option value="sage">Sage</option>
+              <option value="amber">Amber</option>
+              <option value="slate">Slate</option>
             </select>
           </Tooltip>
         </div>

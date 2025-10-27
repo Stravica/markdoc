@@ -4,6 +4,8 @@ import DOMPurify from 'isomorphic-dompurify';
 import Prism from 'prismjs';
 import { markdownLinePlugin } from '../utils/markdownLinePlugin';
 import { useSyncScrollSimple } from '../hooks/useSyncScrollSimple';
+import { useDocumentOutline } from '../hooks/useDocumentOutline';
+import { DocumentSidebar } from './DocumentSidebar';
 import 'prismjs/components/prism-javascript';
 import 'prismjs/components/prism-typescript';
 import 'prismjs/components/prism-jsx';
@@ -20,13 +22,17 @@ import { interceptLinksInContainer } from '../utils/linkHandler';
 
 interface ViewerProps {
   content: string;
-  theme: 'default' | 'cobalt' | 'sage';
+  theme: 'default' | 'cobalt' | 'sage' | 'amber' | 'slate';
   contentRef?: (node: HTMLDivElement | null) => void;
   scrollContainerRef?: (node: HTMLDivElement | null) => void;
   onScroll?: (event: React.UIEvent<HTMLDivElement>) => void;
   getCapturePositionCallback?: (fn: () => number) => void;
   autoScrollEnabled?: boolean;
   editorScrollToTop?: () => void;
+  onRenderedHtml?: (html: string) => void;
+  sidebarOpen?: boolean;
+  sidebarWidth?: number;
+  onSidebarResize?: (width: number) => void;
 }
 
 // Configure markdown-it with custom fence renderer
@@ -95,7 +101,7 @@ md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
   `;
 };
 
-export function Viewer({ content, theme, contentRef, scrollContainerRef, onScroll, getCapturePositionCallback, autoScrollEnabled, editorScrollToTop }: ViewerProps) {
+export function Viewer({ content, theme, contentRef, scrollContainerRef, onScroll, getCapturePositionCallback, autoScrollEnabled, editorScrollToTop, onRenderedHtml, sidebarOpen = false, sidebarWidth = 240, onSidebarResize }: ViewerProps) {
   const internalContentRef = useRef<HTMLDivElement>(null);
   const internalScrollContainerRef = useRef<HTMLDivElement>(null);
   const [tooltipState, setTooltipState] = useState<{
@@ -105,6 +111,12 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   }>({ visible: false, text: '', element: null });
   const [showScrollToTop, setShowScrollToTop] = useState(false);
   const isWelcomeMessage = !content;
+  const [renderedHtml, setRenderedHtml] = useState('');
+  const [activeHeadingId, setActiveHeadingId] = useState<string | undefined>();
+  const [isDraggingSidebar, setIsDraggingSidebar] = useState(false);
+
+  // Extract headings from rendered HTML
+  const headings = useDocumentOutline(renderedHtml);
 
   // Only use sync scroll hook when getCapturePositionCallback is provided (standalone viewer mode)
   const syncHook = getCapturePositionCallback ? useSyncScrollSimple(
@@ -176,6 +188,37 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
       });
 
       internalContentRef.current.innerHTML = sanitized;
+
+      // Inject IDs into headings for navigation
+      const headingElements = internalContentRef.current.querySelectorAll('h1, h2, h3, h4, h5, h6');
+      const headingCounts = new Map<string, number>();
+
+      headingElements.forEach((element) => {
+        const text = element.textContent?.trim() || '';
+        if (!text) return;
+
+        // Generate stable ID matching useDocumentOutline logic
+        const baseId = text
+          .toLowerCase()
+          .replace(/[^\w\s-]/g, '')
+          .replace(/\s+/g, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-|-$/g, '');
+
+        const count = headingCounts.get(baseId) || 0;
+        headingCounts.set(baseId, count + 1);
+        const id = count === 0 ? baseId : `${baseId}-${count}`;
+
+        element.setAttribute('id', id);
+      });
+
+      // Store rendered HTML for outline extraction
+      setRenderedHtml(internalContentRef.current.innerHTML);
+
+      // Notify parent of rendered HTML (for Editor's sidebar integration)
+      if (onRenderedHtml) {
+        onRenderedHtml(internalContentRef.current.innerHTML);
+      }
 
       // Apply Prism syntax highlighting to all code blocks
       const codeBlocks = internalContentRef.current.querySelectorAll('pre code[class*="language-"]');
@@ -269,45 +312,153 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
     }
   };
 
+  // Handle sidebar navigation
+  const handleSidebarNavigate = useCallback((headingId: string) => {
+    const element = document.getElementById(headingId);
+    if (element && internalScrollContainerRef.current) {
+      const container = internalScrollContainerRef.current;
+      const elementTop = element.getBoundingClientRect().top;
+      const containerTop = container.getBoundingClientRect().top;
+      const scrollTop = container.scrollTop;
+      const offset = elementTop - containerTop + scrollTop - 20; // 20px padding
+
+      container.scrollTo({
+        top: offset,
+        behavior: 'smooth'
+      });
+
+      setActiveHeadingId(headingId);
+    }
+  }, []);
+
+  // Handle sidebar resize
+  const handleSidebarResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsDraggingSidebar(true);
+
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const deltaX = moveEvent.clientX - startX;
+      const newWidth = startWidth + deltaX;
+      if (onSidebarResize) {
+        onSidebarResize(newWidth);
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsDraggingSidebar(false);
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  }, [sidebarWidth, onSidebarResize]);
+
+  // Track active heading with Intersection Observer
+  useEffect(() => {
+    if (!internalScrollContainerRef.current || headings.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // Find the first visible heading
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const id = entry.target.getAttribute('id');
+            if (id) {
+              setActiveHeadingId(id);
+              break;
+            }
+          }
+        }
+      },
+      {
+        root: internalScrollContainerRef.current,
+        rootMargin: '-20% 0px -70% 0px', // Trigger when heading is in top 30% of viewport
+        threshold: 0,
+      }
+    );
+
+    // Observe all heading elements
+    headings.forEach((heading) => {
+      const element = document.getElementById(heading.id);
+      if (element) {
+        observer.observe(element);
+      }
+    });
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [headings]);
+
   return (
-    <div
-      ref={setScrollContainerRef}
-      className={`h-screen overflow-auto theme-${theme}`}
-      onScroll={handleScroll}
-      style={{ position: 'relative' }}
-    >
-      <div className="max-w-4xl mx-auto px-8 py-4">
-        <div
-          ref={setContentRef}
-          className={`markdown-body prose dark:prose-invert max-w-none ${isWelcomeMessage ? 'welcome-message' : ''}`}
-        />
-      </div>
-      {tooltipState.visible && tooltipState.element && (
-        <div
-          className="tooltip tooltip-visible"
-          style={{
-            position: 'fixed',
-            top: `${tooltipState.element.getBoundingClientRect().bottom + 8}px`,
-            left: `${tooltipState.element.getBoundingClientRect().left + tooltipState.element.offsetWidth / 2}px`,
-            transform: 'translateX(-50%)',
-          }}
-        >
-          {tooltipState.text}
+    <div className={`viewer-with-sidebar theme-${theme}`} style={{ display: 'flex', height: '100vh', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}>
+      {sidebarOpen && (
+        <>
+          <div
+            className="sidebar-container"
+            style={{ width: `${sidebarWidth}px`, flexShrink: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+          >
+            <DocumentSidebar
+              headings={headings}
+              onNavigate={handleSidebarNavigate}
+              activeHeadingId={activeHeadingId}
+            />
+          </div>
+          <div
+            className={`sidebar-divider ${isDraggingSidebar ? 'dragging' : ''}`}
+            onMouseDown={handleSidebarResizeStart}
+            style={{
+              width: '4px',
+              cursor: 'col-resize',
+              flexShrink: 0,
+              position: 'relative',
+            }}
+          />
+        </>
+      )}
+      <div
+        ref={setScrollContainerRef}
+        className="viewer-content h-screen overflow-auto"
+        onScroll={handleScroll}
+        style={{ flex: 1, position: 'relative' }}
+      >
+        <div className="max-w-4xl mx-auto px-8 py-4">
+          <div
+            ref={setContentRef}
+            className={`markdown-body prose dark:prose-invert max-w-none ${isWelcomeMessage ? 'welcome-message' : ''}`}
+          />
         </div>
-      )}
-      {showScrollToTop && (
-        <button
-          className="scroll-to-top-button"
-          onClick={handleScrollToTop}
-          aria-label="Scroll to top"
-          title="Scroll to top"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="12" y1="19" x2="12" y2="5" />
-            <polyline points="5 12 12 5 19 12" />
-          </svg>
-        </button>
-      )}
+        {tooltipState.visible && tooltipState.element && (
+          <div
+            className="tooltip tooltip-visible"
+            style={{
+              position: 'fixed',
+              top: `${tooltipState.element.getBoundingClientRect().bottom + 8}px`,
+              left: `${tooltipState.element.getBoundingClientRect().left + tooltipState.element.offsetWidth / 2}px`,
+              transform: 'translateX(-50%)',
+            }}
+          >
+            {tooltipState.text}
+          </div>
+        )}
+        {showScrollToTop && (
+          <button
+            className="scroll-to-top-button"
+            onClick={handleScrollToTop}
+            aria-label="Scroll to top"
+            title="Scroll to top"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="19" x2="12" y2="5" />
+              <polyline points="5 12 12 5 19 12" />
+            </svg>
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -652,7 +652,7 @@ async fn export_html_command(
 
     // Validate theme
     let valid_theme = match theme.as_str() {
-        "default" | "cobalt" | "sage" => &theme,
+        "default" | "cobalt" | "sage" | "amber" | "slate" => &theme,
         _ => "default",
     };
 
@@ -660,7 +660,9 @@ async fn export_html_command(
     if !theme_css.contains_key("base") ||
        !theme_css.contains_key("default") ||
        !theme_css.contains_key("cobalt") ||
-       !theme_css.contains_key("sage") {
+       !theme_css.contains_key("sage") ||
+       !theme_css.contains_key("amber") ||
+       !theme_css.contains_key("slate") {
         return Err("Missing required theme CSS files".to_string());
     }
 

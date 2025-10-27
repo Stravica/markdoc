@@ -8,21 +8,26 @@ import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language';
 import { Viewer } from './Viewer';
+import { DocumentSidebar } from './DocumentSidebar';
 import { useSyncScrollSimple } from '../hooks/useSyncScrollSimple';
 import { useZoom } from '../hooks/useZoom';
+import { useDocumentOutline } from '../hooks/useDocumentOutline';
 
 interface EditorProps {
   content: string;
   onChange: (value: string) => void;
   theme: 'light' | 'dark';
-  markdownTheme: 'default' | 'cobalt' | 'sage';
+  markdownTheme: 'default' | 'cobalt' | 'sage' | 'amber' | 'slate';
   zoomLevel?: number;
   onZoomChange?: (zoom: number) => void;
   initialScrollPosition?: number | null;
   autoScrollEnabled?: boolean;
+  sidebarOpen: boolean;
+  sidebarWidth: number;
+  onSidebarResize: (width: number) => void;
 }
 
-export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: externalZoomLevel, onZoomChange, initialScrollPosition, autoScrollEnabled = true }: EditorProps) {
+export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: externalZoomLevel, onZoomChange, initialScrollPosition, autoScrollEnabled = true, sidebarOpen, sidebarWidth, onSidebarResize }: EditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const updatingContentRef = useRef(false);
@@ -31,6 +36,12 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
   const [splitPosition, setSplitPosition] = useState(50); // Percentage
   const [isDragging, setIsDragging] = useState(false);
   const [localContent, setLocalContent] = useState(content);
+  const [renderedHtml, setRenderedHtml] = useState('');
+  const [isDraggingSidebar, setIsDraggingSidebar] = useState(false);
+  const [activeHeadingId, setActiveHeadingId] = useState<string | undefined>();
+
+  // Extract headings from rendered HTML for sidebar
+  const headings = useDocumentOutline(renderedHtml);
 
   // Create compartments for theme and zoom to enable dynamic reconfiguration
   const themeCompartment = useMemo(() => new Compartment(), []);
@@ -288,39 +299,106 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
     }
   }, []);
 
+  // Sidebar resize handlers
+  const handleSidebarResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsDraggingSidebar(true);
+
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const deltaX = moveEvent.clientX - startX;
+      const newWidth = startWidth + deltaX;
+      onSidebarResize(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      setIsDraggingSidebar(false);
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  }, [sidebarWidth, onSidebarResize]);
+
+  // Sidebar navigation handler
+  const handleSidebarNavigate = useCallback((headingId: string) => {
+    if (previewPaneRef.current) {
+      const element = previewPaneRef.current.querySelector(`#${headingId}`);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setActiveHeadingId(headingId);
+      }
+    }
+  }, []);
+
+  // Callback to receive rendered HTML from Viewer
+  const handleRenderedHtml = useCallback((html: string) => {
+    setRenderedHtml(html);
+  }, []);
+
   return (
-    <div ref={splitPaneRef} className="split-pane">
-      <div
-        className="editor-pane"
-        style={{
-          width: `${splitPosition}%`,
-          '--editor-zoom': zoomLevel,
-        } as React.CSSProperties}
-      >
-        <div ref={editorRef} className="h-full" />
-      </div>
-      <div
-        className="split-divider"
-        onMouseDown={handleMouseDown}
-        style={{ cursor: isDragging ? 'col-resize' : 'col-resize' }}
-      />
-      <div
-        ref={previewPaneRef}
-        className="preview-pane"
-        style={{
-          width: `${100 - splitPosition}%`,
-          '--viewer-zoom': zoomLevel,
-        } as React.CSSProperties}
-      >
-        <Viewer
-          content={localContent}
-          theme={markdownTheme}
-          contentRef={setContentRef}
-          scrollContainerRef={setScrollContainerRef}
-          onScroll={viewerScrollHandler}
-          autoScrollEnabled={autoScrollEnabled}
-          editorScrollToTop={editorScrollToTop}
+    <div className="editor-with-sidebar" style={{ display: 'flex', height: '100vh', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}>
+      {sidebarOpen && (
+        <>
+          <div
+            className="sidebar-container"
+            style={{ width: `${sidebarWidth}px`, flexShrink: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+          >
+            <DocumentSidebar
+              headings={headings}
+              onNavigate={handleSidebarNavigate}
+              activeHeadingId={activeHeadingId}
+            />
+          </div>
+          <div
+            className={`sidebar-divider ${isDraggingSidebar ? 'dragging' : ''}`}
+            onMouseDown={handleSidebarResizeStart}
+            style={{
+              width: '4px',
+              cursor: 'col-resize',
+              flexShrink: 0,
+              position: 'relative',
+            }}
+          />
+        </>
+      )}
+      <div ref={splitPaneRef} className="split-pane" style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+        <div
+          className="editor-pane"
+          style={{
+            width: `${splitPosition}%`,
+            '--editor-zoom': zoomLevel,
+          } as React.CSSProperties}
+        >
+          <div ref={editorRef} className="h-full" />
+        </div>
+        <div
+          className="split-divider"
+          onMouseDown={handleMouseDown}
+          style={{ cursor: isDragging ? 'col-resize' : 'col-resize' }}
         />
+        <div
+          ref={previewPaneRef}
+          className="preview-pane"
+          style={{
+            width: `${100 - splitPosition}%`,
+            '--viewer-zoom': zoomLevel,
+          } as React.CSSProperties}
+        >
+          <Viewer
+            content={localContent}
+            theme={markdownTheme}
+            contentRef={setContentRef}
+            scrollContainerRef={setScrollContainerRef}
+            onScroll={viewerScrollHandler}
+            autoScrollEnabled={autoScrollEnabled}
+            editorScrollToTop={editorScrollToTop}
+            onRenderedHtml={handleRenderedHtml}
+          />
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,161 @@
+/* MarkDoc Amber Theme */
+
+[data-theme="amber"] {
+  background-color: #faf8f5;
+  color: #1f1a15;
+}
+
+/* Theme CSS custom properties - AMBER Light */
+[data-theme="amber"] .markdown-body {
+  --md-accent: #d97706;
+  --md-accent-hover: #b45309;
+  --md-code-bg: #fef6ee;
+  --md-code-header-bg: #fef3e8;
+  --md-code-border: #fed7aa;
+  --md-blockquote-border: #f59e0b;
+  --md-blockquote-text: #78350f;
+  --md-table-border: #fed7aa;
+  --md-table-header-bg: #fef6ee;
+  --md-bg: #faf8f5;
+  --md-text: #1f1a15;
+  --md-heading-primary: #b45309;
+  --md-heading-secondary: #92400e;
+  --md-strong: #d97706;
+  background-color: var(--md-bg);
+  color: var(--md-text);
+}
+
+[data-theme="amber"] .markdown-body a {
+  color: var(--md-accent);
+}
+
+[data-theme="amber"] .markdown-body a:hover {
+  color: var(--md-accent-hover);
+}
+
+[data-theme="amber"] .markdown-body h1 {
+  color: var(--md-heading-primary);
+}
+
+[data-theme="amber"] .markdown-body h2,
+[data-theme="amber"] .markdown-body h3,
+[data-theme="amber"] .markdown-body h4,
+[data-theme="amber"] .markdown-body h5,
+[data-theme="amber"] .markdown-body h6 {
+  color: var(--md-heading-secondary);
+}
+
+[data-theme="amber"] .markdown-body p {
+  color: var(--md-text);
+}
+
+[data-theme="amber"] .markdown-body strong,
+[data-theme="amber"] .markdown-body b {
+  color: var(--md-strong);
+}
+
+[data-theme="amber"] .markdown-body code {
+  background-color: var(--md-code-bg);
+}
+
+[data-theme="amber"] .markdown-body pre {
+  background-color: var(--md-code-bg);
+}
+
+/* Amber theme Prism colors - Light */
+.theme-amber .token.comment,
+.theme-amber .token.prolog,
+.theme-amber .token.doctype,
+.theme-amber .token.cdata {
+  color: #92400e;
+}
+
+.theme-amber .token.property,
+.theme-amber .token.tag,
+.theme-amber .token.boolean,
+.theme-amber .token.number,
+.theme-amber .token.constant,
+.theme-amber .token.symbol {
+  color: #d97706;
+}
+
+.theme-amber .token.selector,
+.theme-amber .token.attr-name,
+.theme-amber .token.string,
+.theme-amber .token.char,
+.theme-amber .token.builtin {
+  color: #b45309;
+}
+
+.theme-amber .token.keyword,
+.theme-amber .token.atrule,
+.theme-amber .token.attr-value {
+  color: #f59e0b;
+}
+
+.theme-amber .token.function,
+.theme-amber .token.class-name {
+  color: #ea580c;
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  [data-theme="amber"] {
+    background-color: #1c1917;
+    color: #fef3e8;
+  }
+
+  [data-theme="amber"] .markdown-body {
+    --md-accent: #fbbf24;
+    --md-accent-hover: #fcd34d;
+    --md-code-bg: #292524;
+    --md-code-header-bg: #1c1917;
+    --md-code-border: #57534e;
+    --md-blockquote-border: #d97706;
+    --md-blockquote-text: #fde68a;
+    --md-table-border: #57534e;
+    --md-table-header-bg: #292524;
+    --md-bg: #1c1917;
+    --md-text: #fef3e8;
+    --md-heading-primary: #fcd34d;
+    --md-heading-secondary: #fde68a;
+    --md-strong: #fbbf24;
+    background-color: var(--md-bg);
+    color: var(--md-text);
+  }
+
+  .theme-amber .token.comment,
+  .theme-amber .token.prolog,
+  .theme-amber .token.doctype,
+  .theme-amber .token.cdata {
+    color: #a8a29e;
+  }
+
+  .theme-amber .token.property,
+  .theme-amber .token.tag,
+  .theme-amber .token.boolean,
+  .theme-amber .token.number,
+  .theme-amber .token.constant,
+  .theme-amber .token.symbol {
+    color: #fcd34d;
+  }
+
+  .theme-amber .token.selector,
+  .theme-amber .token.attr-name,
+  .theme-amber .token.string,
+  .theme-amber .token.char,
+  .theme-amber .token.builtin {
+    color: #fbbf24;
+  }
+
+  .theme-amber .token.keyword,
+  .theme-amber .token.atrule,
+  .theme-amber .token.attr-value {
+    color: #fde68a;
+  }
+
+  .theme-amber .token.function,
+  .theme-amber .token.class-name {
+    color: #fdba74;
+  }
+}
