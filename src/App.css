@@ -832,14 +832,13 @@ body {
 .zoom-controls {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 0px;
 }
 
 .zoom-display {
-  min-width: 54px;
   font-size: 13px;
   font-weight: 500;
-  padding: 0 10px;
+  padding: 0;
   cursor: pointer;
 }
 
