@@ -1,6 +1,9 @@
 import { useState, useRef } from 'react';
 import { DocumentId, TabInfo } from '../types';
 import { Tooltip } from './Tooltip';
+import { RecentFilesDropdown } from './RecentFilesDropdown';
+import OpenTabsDropdown from './OpenTabsDropdown';
+import TabScrollControls from './TabScrollControls';
 
 interface TabBarProps {
   tabs: TabInfo[];
@@ -10,7 +13,9 @@ interface TabBarProps {
   onTabReorder: (fromIndex: number, toIndex: number) => void;
   onTabDetach?: (tabId: DocumentId, x: number, y: number) => void;
   onNew: () => void;
-  onOpen: () => void;
+  recentFiles: string[];
+  onSelectRecentFile: (path: string) => void;
+  onHelp: () => void;
 }
 
 export function TabBar({
@@ -21,13 +26,16 @@ export function TabBar({
   onTabReorder,
   onTabDetach,
   onNew,
-  onOpen,
+  recentFiles,
+  onSelectRecentFile,
+  onHelp,
 }: TabBarProps) {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
   const [wasDroppedOnTab, setWasDroppedOnTab] = useState(false);
   const tabBarRef = useRef<HTMLDivElement>(null);
+  const tabListRef = useRef<HTMLDivElement>(null);
 
   const DETACH_THRESHOLD = 100; // pixels to drag vertically before detaching
 
@@ -36,7 +44,7 @@ export function TabBar({
     setDragStartPos({ x: e.clientX, y: e.clientY });
     setWasDroppedOnTab(false);
     e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', index.toString());
+    e.dataTransfer.setData('application/x-markdoc-tab', index.toString());
   };
 
   const handleDragOver = (e: React.DragEvent, index: number) => {
@@ -73,7 +81,6 @@ export function TabBar({
       if (deltaY > DETACH_THRESHOLD) {
         const tab = tabs[draggedIndex];
         if (tab) {
-          console.log('Detaching tab:', tab.title, 'deltaY:', deltaY);
           onTabDetach(tab.id, e.clientX, e.clientY);
         }
       }
@@ -93,37 +100,11 @@ export function TabBar({
 
   return (
     <div ref={tabBarRef} className="tab-bar-wrapper">
-      <div className="tab-bar-actions">
-        <Tooltip content="New (Cmd+N)">
-          <button
-            className="toolbar-button"
-            onClick={onNew}
-            aria-label="New document"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="12" y1="18" x2="12" y2="12" />
-              <line x1="9" y1="15" x2="15" y2="15" />
-            </svg>
-          </button>
-        </Tooltip>
-        <Tooltip content="Open (Cmd+O)">
-          <button
-            className="toolbar-button"
-            onClick={onOpen}
-            aria-label="Open file"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-            </svg>
-          </button>
-        </Tooltip>
-      </div>
       <div className="tab-bar">
-        <div className="tab-list">
-          {tabs.map((tab, index) => {
+        <div className="tab-list-container">
+          <TabScrollControls containerRef={tabListRef} activeTabId={activeTabId ?? undefined} />
+          <div ref={tabListRef} className="tab-list">
+            {tabs.map((tab, index) => {
             const isActive = tab.id === activeTabId;
             const isDragging = draggedIndex === index;
             const isDragOver = dragOverIndex === index;
@@ -131,6 +112,7 @@ export function TabBar({
             return (
               <div
                 key={tab.id}
+                data-tab-id={tab.id}
                 className={`tab ${isActive ? 'tab-active' : ''} ${isDragging ? 'tab-dragging' : ''} ${isDragOver ? 'tab-drag-over' : ''}`}
                 draggable
                 onClick={() => onTabClick(tab.id)}
@@ -160,7 +142,50 @@ export function TabBar({
                 </button>
               </div>
             );
-          })}
+            })}
+          </div>
+        </div>
+        <div className="tab-bar-new-button">
+          <OpenTabsDropdown
+            tabs={tabs.map(tab => ({
+              id: tab.id,
+              title: tab.title,
+              path: tab.path || tab.title,
+              isDirty: tab.isDirty,
+              isActive: tab.id === activeTabId
+            }))}
+            onTabClick={onTabClick}
+          />
+          <div className="toolbar-separator" />
+          <RecentFilesDropdown
+            recentFiles={recentFiles}
+            onSelectFile={onSelectRecentFile}
+          />
+          <Tooltip content="New (Cmd+N)" position="below">
+            <button
+              className="toolbar-button"
+              onClick={onNew}
+              aria-label="New document"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </button>
+          </Tooltip>
+          <Tooltip content="Help" position="below">
+            <button
+              className="toolbar-button"
+              onClick={onHelp}
+              aria-label="Help"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+            </button>
+          </Tooltip>
         </div>
       </div>
     </div>

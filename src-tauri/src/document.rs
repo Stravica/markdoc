@@ -72,14 +72,33 @@ impl DocumentRegistry {
     }
 
     /// Create a new document in the main window
+    /// If a document with the same file_path already exists, returns that document's ID
+    /// instead of creating a duplicate. This provides atomic duplicate detection.
     pub fn create_document(
         &mut self,
         content: String,
         file_path: Option<String>,
     ) -> Result<DocumentId, String> {
+        // Check for existing document with same file_path (atomic duplicate detection)
+        if let Some(ref path) = file_path {
+            for (doc_id, entry) in &self.documents {
+                if entry.document.file_path.as_ref() == Some(path) {
+                    println!("[Registry] Document with file_path '{}' already exists (ID: {}), returning existing ID", path, doc_id);
+                    // Document already exists, return its ID instead of creating duplicate
+                    return Ok(doc_id.clone());
+                }
+            }
+        }
+
         let id = self.generate_id();
-        let document = Document::with_content(id.clone(), content, file_path);
+        let document = Document::with_content(id.clone(), content, file_path.clone());
         let tab_index = self.tab_order.len();
+
+        if let Some(ref path) = file_path {
+            println!("[Registry] Creating new document with file_path '{}' (ID: {})", path, id);
+        } else {
+            println!("[Registry] Creating new untitled document (ID: {})", id);
+        }
 
         self.tab_order.push(id.clone());
         self.documents.insert(
@@ -314,13 +333,22 @@ impl DocumentRegistry {
         Ok(())
     }
 
-    /// Get all detached window labels
-    pub fn get_detached_windows(&self) -> Vec<(WindowLabel, DocumentId)> {
+    /// Get all detached window labels with their document titles
+    pub fn get_detached_windows(&self) -> Vec<(WindowLabel, DocumentId, String)> {
         self.documents
             .iter()
             .filter_map(|(id, entry)| {
                 if let DocumentLocation::DetachedWindow { window_label } = &entry.location {
-                    Some((window_label.clone(), id.clone()))
+                    let title = entry.document.file_path
+                        .as_ref()
+                        .and_then(|path| {
+                            std::path::Path::new(path)
+                                .file_name()
+                                .and_then(|name| name.to_str())
+                                .map(|s| s.to_string())
+                        })
+                        .unwrap_or_else(|| "Untitled".to_string());
+                    Some((window_label.clone(), id.clone(), title))
                 } else {
                     None
                 }

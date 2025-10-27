@@ -3,7 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { writeTextFile } from '@tauri-apps/plugin-fs';
-import { save } from '@tauri-apps/plugin-dialog';
+import { save, ask } from '@tauri-apps/plugin-dialog';
 import { Viewer } from './Viewer';
 import { Editor } from './Editor';
 import { Footer } from './Footer';
@@ -17,6 +17,7 @@ const DETACHED_WINDOW_PREFS_KEY = 'markdoc-detached-window-prefs';
 export default function DetachedWindow() {
   const [document, setDocument] = useState<Document | null>(null);
   const theme = useTheme();
+  const [markdownTheme] = useState<'default' | 'cobalt' | 'sage'>('default');
 
   // Parse document ID, edit mode, and autosize from URL
   const urlParams = new URLSearchParams(window.location.search);
@@ -25,6 +26,9 @@ export default function DetachedWindow() {
   const initialAutosize = urlParams.get('autosize') === 'true';
 
   const [editMode, setEditMode] = useState(initialEditMode);
+
+  // Optimistic dirty state tracking (like main window)
+  const [optimisticDirty, setOptimisticDirty] = useState(false);
 
   // Use the window resize hook
   // Note: inheritAutosize=true ensures detached windows always use the autosize preference
@@ -39,7 +43,6 @@ export default function DetachedWindow() {
   // Load document on mount
   useEffect(() => {
     if (!docId) {
-      console.error('No docId provided in URL');
       return;
     }
 
@@ -70,6 +73,11 @@ export default function DetachedWindow() {
         if (payload.docId === docId) {
           setDocument(payload.document);
 
+          // Clear optimistic dirty flag if backend confirms document is saved
+          if (!payload.document.has_unsaved_changes) {
+            setOptimisticDirty(false);
+          }
+
           // Update window title if file path changed
           const fileName = payload.document.file_path
             ? (payload.document.file_path.split('/').pop() || payload.document.file_path.split('\\').pop() || 'Untitled')
@@ -90,6 +98,49 @@ export default function DetachedWindow() {
     };
   }, [docId]);
 
+  // Handle window close request - prevent closing with unsaved changes
+  useEffect(() => {
+    const setupCloseHandler = async () => {
+      const currentWindow = getCurrentWindow();
+
+      const unlisten = await currentWindow.onCloseRequested(async (event) => {
+        // Check if document has unsaved changes (backend or optimistic)
+        const hasUnsavedChanges = document?.has_unsaved_changes || optimisticDirty;
+
+        if (hasUnsavedChanges) {
+          // Prevent the window from closing
+          event.preventDefault();
+
+          // Show confirmation dialog
+          const shouldClose = await ask(
+            'This document has unsaved changes. Close anyway?',
+            {
+              title: 'Unsaved Changes',
+              kind: 'warning',
+            }
+          );
+
+          // If user confirms, destroy the window (bypasses close handlers)
+          if (shouldClose) {
+            await currentWindow.destroy();
+          }
+        }
+        // If no unsaved changes, allow the window to close normally
+      });
+
+      return unlisten;
+    };
+
+    let unlisten: (() => void) | null = null;
+    setupCloseHandler().then(fn => { unlisten = fn; });
+
+    return () => {
+      if (unlisten) {
+        unlisten();
+      }
+    };
+  }, [document?.has_unsaved_changes, optimisticDirty]);
+
   // Handle SAVE
   const handleSave = useCallback(async () => {
     if (!document || !docId) return;
@@ -105,6 +156,9 @@ export default function DetachedWindow() {
         docId: docId,
         timestamp: Date.now()
       });
+
+      // Clear optimistic dirty state
+      setOptimisticDirty(false);
     } catch (error) {
       console.error('Error saving file:', error);
     }
@@ -136,6 +190,9 @@ export default function DetachedWindow() {
           docId: docId,
           timestamp: Date.now()
         });
+
+        // Clear optimistic dirty state
+        setOptimisticDirty(false);
       }
     } catch (error) {
       console.error('Error saving file:', error);
@@ -145,6 +202,9 @@ export default function DetachedWindow() {
   // Handle content change
   const handleContentChange = useCallback(async (newContent: string) => {
     if (!docId) return;
+
+    // Optimistically mark as dirty immediately
+    setOptimisticDirty(true);
 
     try {
       await invoke('update_document_content', {
@@ -163,7 +223,24 @@ export default function DetachedWindow() {
 
   // Handle re-attach to main window
   const handleReattach = useCallback(async () => {
-    if (!docId) return;
+    if (!docId || !document) return;
+
+    // Check for unsaved changes (backend or optimistic)
+    const hasUnsavedChanges = document.has_unsaved_changes || optimisticDirty;
+
+    if (hasUnsavedChanges) {
+      const shouldReattach = await ask(
+        'This document has unsaved changes. Merge to main window anyway?',
+        {
+          title: 'Unsaved Changes',
+          kind: 'warning',
+        }
+      );
+
+      if (!shouldReattach) {
+        return;
+      }
+    }
 
     try {
       // Backend will close this window after reattaching
@@ -171,7 +248,7 @@ export default function DetachedWindow() {
     } catch (error) {
       console.error('Error reattaching document:', error);
     }
-  }, [docId]);
+  }, [docId, document, optimisticDirty]);
 
   if (!document) {
     return (
@@ -181,7 +258,8 @@ export default function DetachedWindow() {
     );
   }
 
-  const hasUnsavedChanges = document.has_unsaved_changes;
+  // Compute dirty state (checking both backend state and optimistic state)
+  const hasUnsavedChanges = document.has_unsaved_changes || optimisticDirty;
   const saveDisabled = !hasUnsavedChanges;
 
   return (
@@ -287,9 +365,13 @@ export default function DetachedWindow() {
             content={document.content}
             onChange={handleContentChange}
             theme={theme}
+            markdownTheme={markdownTheme}
+            sidebarOpen={false}
+            sidebarWidth={240}
+            onSidebarResize={() => {}}
           />
         ) : (
-          <Viewer content={document.content} />
+          <Viewer content={document.content} theme={markdownTheme} />
         )}
       </div>
 

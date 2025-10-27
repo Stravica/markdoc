@@ -17,6 +17,37 @@ MarkDoc is a lightweight, cross-platform desktop application for viewing and edi
   - `tauri-plugin-fs` - File system access
   - `tauri-plugin-opener` - External links
 
+## Versioning and Build Numbers
+
+MarkDoc uses a **semantic version + git commit hash** system to ensure exact build traceability:
+
+- **Version**: Defined in 3 locations (must be kept in sync):
+  - `package.json` (line 4): `"version": "0.1.0"`
+  - `src-tauri/Cargo.toml` (line 3): `version = "0.1.0"`
+  - `src-tauri/tauri.conf.json` (line 4): `"version": "0.1.0"`
+
+- **Build Hash**: Automatically captured during compilation
+  - Captured in `src-tauri/build.rs` using `git rev-parse --short=7 HEAD`
+  - Stored as compile-time environment variable `GIT_COMMIT_HASH`
+  - Falls back to "unknown" if git is unavailable (e.g., built from source archive)
+  - Displayed during `npm run tauri:build` as: `warning: Building MarkDoc version 0.1.0 (commit: d729697)`
+
+- **About Dialog**: Shows full version with build hash (e.g., "0.1.0 (build d729697)")
+  - Location: MarkDoc menu → About MarkDoc (macOS) or Help → About (Windows/Linux)
+  - Implementation: `src-tauri/src/lib.rs` line ~917
+
+- **Version API**: Frontend can query version info programmatically
+  - Command: `invoke('get_app_version')`
+  - Returns: `{ version: "0.1.0", build_hash: "d729697", full_version: "0.1.0 (build d729697)" }`
+  - Useful for displaying version in help dialogs, footer, or debugging
+
+**Why Git Commit Hash?**
+The git commit hash ties each build to exact source code, allowing you to:
+1. Verify you're working with the correct build
+2. Reproduce bugs by checking out the exact commit
+3. Track which features/fixes are in a given build
+4. Ensure consistency across development, testing, and production
+
 ## Project Structure
 
 ```
@@ -58,16 +89,29 @@ Events emitted:
 - `menu-file-save-as`
 - `menu-edit-mode-toggle`
 
-### File Operations (src/App.tsx)
+### File Operations (src/App.tsx & src/utils/fileOpening.ts)
 
-File state management uses React useState with:
-```typescript
-interface FileState {
-  content: string;
-  filePath: string | null;
-  hasUnsavedChanges: boolean;
-}
-```
+**CRITICAL: Centralized File Opening Architecture**
+
+All file opening operations MUST use the centralized utility in `src/utils/fileOpening.ts`. This ensures:
+1. **No duplicate tabs**: Files are checked against existing documents before opening
+2. **Main window only**: Files from OS (Finder/Explorer, "Open With", drag-and-drop) ALWAYS open as tabs in the main window, never in detached windows
+3. **Consistent behavior**: Manual File > Open, OS file actions, session restore, and recent files all use the same logic
+
+**Key Functions:**
+- `openFileInMainWindow(filePath, content, timestamp, activeDoc)` - Core function with duplicate detection
+- `openFileByPath(filePath, activeDoc)` - Convenience wrapper that reads file content
+
+**Usage Locations:**
+- Manual file opening: `openFile()` callback in App.tsx
+- OS file opening (runtime): `file://open-request` event listener in App.tsx
+- OS file opening (startup): Pending files handler in initialization
+- Session restore: Session restoration loop
+- Single-instance plugin: Emits `file://open-request` when second instance attempted
+
+**Backend Integration:**
+- `RunEvent::Opened` in lib.rs: Handles OS file associations, emits `file://open-request`
+- `tauri-plugin-single-instance`: Prevents multiple instances, emits `file://open-request` for second instance file opens
 
 Recent files (max 10) persist to localStorage using key: `markdoc-recent-files`
 

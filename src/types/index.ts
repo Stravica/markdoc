@@ -12,8 +12,15 @@ export interface WindowSize {
 
 export interface WindowPreferences {
   autosize: boolean;
+  autoScroll: boolean;
   viewerSize: WindowSize | null;
   editorSize: WindowSize | null;
+}
+
+export interface SessionState {
+  openFilePaths: string[];  // File paths of documents that were open
+  activeFilePath: string | null;  // Which file was active
+  editModes: Record<string, boolean>;  // Edit modes keyed by file path
 }
 
 // ===== Multi-document & Tab Management Types =====
@@ -31,6 +38,7 @@ export interface Document {
 export interface TabInfo {
   id: DocumentId;
   title: string;
+  path?: string;
   isDirty: boolean;
   isActive: boolean;
 }

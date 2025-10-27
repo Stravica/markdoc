@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri",
+    "tauri": "sh -c '. \"$HOME/.cargo/env\" && tauri'",
+    "tauri:dev": "sh -c '. \"$HOME/.cargo/env\" && tauri dev'",
+    "tauri:build": "sh -c '. \"$HOME/.cargo/env\" && tauri build'",
+    "tauri:icon": "npx tauri icon public/logo-icon-white.png",
     "cargo:clean": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo clean'",
     "cargo:check": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo check'",
     "cargo:build": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo build'"
@@ -29,8 +32,11 @@
     "@tauri-apps/plugin-opener": "^2.5.0",
     "@tauri-apps/plugin-os": "^2.3.1",
     "@types/markdown-it": "^14.1.2",
+    "@types/prismjs": "^1.26.5",
     "@uiw/react-tabs-draggable": "^1.0.1",
+    "isomorphic-dompurify": "^2.29.0",
     "markdown-it": "^14.1.0",
+    "prismjs": "^1.30.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

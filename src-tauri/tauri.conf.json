@@ -36,6 +36,8 @@
             "core:window:allow-set-size",
             "core:window:allow-inner-size",
             "core:window:allow-get-all-windows",
+            "core:window:allow-close",
+            "core:window:allow-destroy",
             "core:webview:allow-create-webview-window",
             "core:webview:allow-get-all-webviews",
             "core:webview:allow-webview-close",
@@ -43,8 +45,33 @@
             "core:menu:default",
             "dialog:allow-open",
             "dialog:allow-save",
-            "fs:allow-read-text-file",
-            "fs:allow-write-text-file"
+            "dialog:allow-ask",
+            {
+              "identifier": "fs:allow-read-text-file",
+              "allow": [
+                { "path": "$HOME/**" },
+                { "path": "$DOCUMENT/**" },
+                { "path": "$DESKTOP/**" },
+                { "path": "$DOWNLOAD/**" }
+              ]
+            },
+            {
+              "identifier": "fs:allow-write-text-file",
+              "allow": [
+                { "path": "$HOME/**" },
+                { "path": "$DOCUMENT/**" },
+                { "path": "$DESKTOP/**" },
+                { "path": "$DOWNLOAD/**" }
+              ]
+            },
+            {
+              "identifier": "opener:allow-open-url",
+              "allow": [
+                { "url": "http://*" },
+                { "url": "https://*" }
+              ]
+            },
+            "opener:default"
           ]
         },
         {
@@ -59,8 +86,36 @@
             "core:window:allow-set-size",
             "core:window:allow-inner-size",
             "core:window:allow-is-maximized",
+            "core:window:allow-close",
+            "core:window:allow-destroy",
             "dialog:allow-save",
-            "fs:allow-write-text-file"
+            "dialog:allow-ask",
+            {
+              "identifier": "fs:allow-read-text-file",
+              "allow": [
+                { "path": "$HOME/**" },
+                { "path": "$DOCUMENT/**" },
+                { "path": "$DESKTOP/**" },
+                { "path": "$DOWNLOAD/**" }
+              ]
+            },
+            {
+              "identifier": "fs:allow-write-text-file",
+              "allow": [
+                { "path": "$HOME/**" },
+                { "path": "$DOCUMENT/**" },
+                { "path": "$DESKTOP/**" },
+                { "path": "$DOWNLOAD/**" }
+              ]
+            },
+            {
+              "identifier": "opener:allow-open-url",
+              "allow": [
+                { "url": "http://*" },
+                { "url": "https://*" }
+              ]
+            },
+            "opener:default"
           ]
         }
       ]
@@ -75,6 +130,16 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["md", "markdown"],
+        "name": "Markdown Document",
+        "description": "Markdown text document",
+        "role": "Editor",
+        "rank": "Default",
+        "mimeType": "text/markdown"
+      }
     ],
     "windows": {
       "webviewInstallMode": {
