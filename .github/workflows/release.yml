@@ -145,6 +145,7 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
           includeUpdaterJson: false
+          tauriScript: npx tauri
 
       - name: Upload macOS .app Bundle (aarch64)
         if: matrix.platform == 'macos-latest' && contains(matrix.args, 'aarch64')
