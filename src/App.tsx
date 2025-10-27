@@ -19,7 +19,7 @@ import { createDetachedWindow } from './utils/windowManager';
 import { sanitizeFilename } from './utils/fileUtils';
 import { generatePdfHtml } from './utils/pdfExport';
 import { openFileByPath } from './utils/fileOpening';
-import { WELCOME_CONTENT } from './constants/welcomeContent';
+import { USERGUIDE_CONTENT } from './constants/userguide';
 import './App.css';
 
 const RECENT_FILES_KEY = 'markdoc-recent-files';
@@ -294,9 +294,9 @@ function App() {
         if (!sessionRestored) {
           if (shouldShowWelcome) {
             try {
-              // Create new document with welcome content (no file path, embedded content)
+              // Create new document with user guide content (no file path, embedded content)
               const docId = await invoke<string>('create_document', {
-                content: WELCOME_CONTENT,
+                content: USERGUIDE_CONTENT,
                 filePath: null,
               });
 
@@ -687,12 +687,12 @@ function App() {
     void openFile();
   }, [openFile]);
 
-  // Handle HELP - open welcome document
+  // Handle HELP - open user guide document
   const handleHelp = useCallback(async () => {
     try {
-      // Create new document with welcome content (no file path, embedded content)
+      // Create new document with user guide content (no file path, embedded content)
       const docId = await invoke<string>('create_document', {
-        content: WELCOME_CONTENT,
+        content: USERGUIDE_CONTENT,
         filePath: null,
       });
 
