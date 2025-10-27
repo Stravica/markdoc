@@ -1183,6 +1183,7 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app_handle, event| {
             match event {
+                #[cfg(any(target_os = "macos", target_os = "ios"))]
                 tauri::RunEvent::Opened { urls } => {
                     // Handle files opened via "Open With", drag-and-drop, or OS file associations
                     // IMPORTANT: Files from OS are ALWAYS opened in the main window as tabs.

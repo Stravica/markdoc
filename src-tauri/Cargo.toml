@@ -1,6 +1,6 @@
 [package]
 name = "markdoc"
-version = "0.1.1"
+version = "0.1.3"
 description = "MarkDoc - A simple markdown viewer and editor by Stravica"
 authors = ["Stravica"]
 edition = "2021"
@@ -15,7 +15,7 @@ name = "markdoc_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.4.1", features = [] }
+tauri-build = { version = "2.5.1", features = [] }
 
 [dependencies]
 tauri = { version = "2.8.5", features = [] }
