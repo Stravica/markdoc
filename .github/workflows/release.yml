@@ -182,14 +182,19 @@ jobs:
 
       - name: Create Zip Archives
         run: |
-          zip -r MarkDoc_${{ needs.prepare-release.outputs.new_version }}_aarch64.app.zip MarkDoc-aarch64.app
-          zip -r MarkDoc_${{ needs.prepare-release.outputs.new_version }}_x86_64.app.zip MarkDoc-x86_64.app
+          # Rename to standard names and create minimal zip archives
+          mv MarkDoc-aarch64.app MarkDoc.app
+          zip -r -y MarkDoc_aarch64.app.zip MarkDoc.app
+          rm -rf MarkDoc.app
+
+          mv MarkDoc-x86_64.app MarkDoc.app
+          zip -r -y MarkDoc_x86_64.app.zip MarkDoc.app
 
       - name: Upload .app Bundles to Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.prepare-release.outputs.new_version }}
           files: |
-            MarkDoc_${{ needs.prepare-release.outputs.new_version }}_aarch64.app.zip
-            MarkDoc_${{ needs.prepare-release.outputs.new_version }}_x86_64.app.zip
+            MarkDoc_aarch64.app.zip
+            MarkDoc_x86_64.app.zip
           token: ${{ secrets.GITHUB_TOKEN }}
