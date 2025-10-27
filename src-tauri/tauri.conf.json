@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MarkDoc",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "com.stravica.markdoc",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -26,7 +26,9 @@
         {
           "identifier": "main-capability",
           "description": "Main window capability",
-          "windows": ["main"],
+          "windows": [
+            "main"
+          ],
           "permissions": [
             "core:default",
             "core:event:allow-listen",
@@ -49,26 +51,46 @@
             {
               "identifier": "fs:allow-read-text-file",
               "allow": [
-                { "path": "$HOME/**" },
-                { "path": "$DOCUMENT/**" },
-                { "path": "$DESKTOP/**" },
-                { "path": "$DOWNLOAD/**" }
+                {
+                  "path": "$HOME/**"
+                },
+                {
+                  "path": "$DOCUMENT/**"
+                },
+                {
+                  "path": "$DESKTOP/**"
+                },
+                {
+                  "path": "$DOWNLOAD/**"
+                }
               ]
             },
             {
               "identifier": "fs:allow-write-text-file",
               "allow": [
-                { "path": "$HOME/**" },
-                { "path": "$DOCUMENT/**" },
-                { "path": "$DESKTOP/**" },
-                { "path": "$DOWNLOAD/**" }
+                {
+                  "path": "$HOME/**"
+                },
+                {
+                  "path": "$DOCUMENT/**"
+                },
+                {
+                  "path": "$DESKTOP/**"
+                },
+                {
+                  "path": "$DOWNLOAD/**"
+                }
               ]
             },
             {
               "identifier": "opener:allow-open-url",
               "allow": [
-                { "url": "http://*" },
-                { "url": "https://*" }
+                {
+                  "url": "http://*"
+                },
+                {
+                  "url": "https://*"
+                }
               ]
             },
             "opener:default"
@@ -77,7 +99,9 @@
         {
           "identifier": "detached-capability",
           "description": "Capability for detached document windows",
-          "windows": ["detached_*"],
+          "windows": [
+            "detached_*"
+          ],
           "permissions": [
             "core:default",
             "core:event:allow-listen",
@@ -93,26 +117,46 @@
             {
               "identifier": "fs:allow-read-text-file",
               "allow": [
-                { "path": "$HOME/**" },
-                { "path": "$DOCUMENT/**" },
-                { "path": "$DESKTOP/**" },
-                { "path": "$DOWNLOAD/**" }
+                {
+                  "path": "$HOME/**"
+                },
+                {
+                  "path": "$DOCUMENT/**"
+                },
+                {
+                  "path": "$DESKTOP/**"
+                },
+                {
+                  "path": "$DOWNLOAD/**"
+                }
               ]
             },
             {
               "identifier": "fs:allow-write-text-file",
               "allow": [
-                { "path": "$HOME/**" },
-                { "path": "$DOCUMENT/**" },
-                { "path": "$DESKTOP/**" },
-                { "path": "$DOWNLOAD/**" }
+                {
+                  "path": "$HOME/**"
+                },
+                {
+                  "path": "$DOCUMENT/**"
+                },
+                {
+                  "path": "$DESKTOP/**"
+                },
+                {
+                  "path": "$DOWNLOAD/**"
+                }
               ]
             },
             {
               "identifier": "opener:allow-open-url",
               "allow": [
-                { "url": "http://*" },
-                { "url": "https://*" }
+                {
+                  "url": "http://*"
+                },
+                {
+                  "url": "https://*"
+                }
               ]
             },
             "opener:default"
@@ -133,7 +177,10 @@
     ],
     "fileAssociations": [
       {
-        "ext": ["md", "markdown"],
+        "ext": [
+          "md",
+          "markdown"
+        ],
         "name": "Markdown Document",
         "description": "Markdown text document",
         "role": "Editor",

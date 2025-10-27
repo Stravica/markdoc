@@ -1,6 +1,6 @@
 [package]
 name = "markdoc"
-version = "0.1.0"
+version = "0.1.1"
 description = "MarkDoc - A simple markdown viewer and editor by Stravica"
 authors = ["Stravica"]
 edition = "2021"
