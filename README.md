@@ -37,18 +37,48 @@ Split-pane with live preview for editing and writing.
 
 ## Installation
 
-### macOS
+### Direct Downloads (v0.1.4)
 
-Download the latest `.dmg` from the [Releases](../../releases) page, open it, and drag MarkDoc to your Applications folder.
+#### macOS
+- **[Download .app Bundle](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_x86_64.app.zip)** (Intel/Apple Silicon Universal)
+- **[Download DMG Installer](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_0.1.4_x64_darwin.dmg)** (Intel x86_64)
 
-### Windows
+#### Windows
+- **[Download Installer](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_0.1.4_x64_en-US_windows.msi)** (64-bit MSI)
 
-Download the latest `.msi` installer from the [Releases](../../releases) page and run it.
+#### Linux
+- **[Download .deb Package](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_0.1.4_amd64_linux.deb)** (Debian/Ubuntu)
+- Also available: AppImage from the [Releases](../../releases) page
 
-### Linux
+### Installation Instructions
 
-Download the `.AppImage` from the [Releases](../../releases) page, make it executable, and run:
+#### macOS
 
+**Option 1 - App Bundle (Recommended for quick access):**
+1. Download the `.app.zip` file
+2. Extract the zip file
+3. Drag `MarkDoc.app` to your Applications folder
+4. Right-click and select "Open" the first time (to bypass Gatekeeper)
+
+**Option 2 - DMG Installer:**
+1. Download the `.dmg` file
+2. Open the DMG
+3. Drag MarkDoc to your Applications folder
+
+#### Windows
+
+1. Download the `.msi` installer
+2. Run the installer
+3. Follow the installation wizard
+
+#### Linux
+
+**For Debian/Ubuntu (using .deb):**
+```bash
+sudo dpkg -i MarkDoc_0.1.4_amd64_linux.deb
+```
+
+**For other distributions (using AppImage):**
 ```bash
 chmod +x MarkDoc_*.AppImage
 ./MarkDoc_*.AppImage
