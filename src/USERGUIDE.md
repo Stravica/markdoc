@@ -1,6 +1,6 @@
 # Welcome to MarkDoc
 
-A lightweight, elegant Markdown editor with live preview and powerful features.
+aaA lightweight, elegant Markdown editor with live preview and powerful features.
 
 ## Getting Started
 

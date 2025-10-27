@@ -2374,11 +2374,6 @@ body {
   z-index: 10;
   transition: opacity 0.2s ease;
   padding: 0;
-  pointer-events: none;
-}
-
-.tab-scroll-button svg {
-  pointer-events: auto;
 }
 
 .tab-scroll-button:hover:not(.disabled) {
@@ -2398,6 +2393,9 @@ body {
 .tab-scroll-right {
   right: 0;
   background: linear-gradient(to left, rgba(232, 232, 232, 0.95), transparent);
+  width: 32px;
+  justify-content: flex-end;
+  padding-right: 4px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -2415,6 +2413,9 @@ body {
 
   .tab-scroll-right {
     background: linear-gradient(to left, rgba(37, 37, 37, 0.95), transparent);
+    width: 32px;
+    justify-content: flex-end;
+    padding-right: 4px;
   }
 }
 

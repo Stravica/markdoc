@@ -1,5 +1,6 @@
 import MarkdownIt from 'markdown-it';
 import DOMPurify from 'isomorphic-dompurify';
+import { MarkdownTheme } from '../hooks/useMarkdownTheme';
 
 // Configure markdown-it with the same settings as Viewer component
 const md = new MarkdownIt({
@@ -35,12 +36,14 @@ md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
  */
 export async function generatePdfHtml(
   content: string,
-  currentTheme: 'default' | 'cobalt' | 'sage',
+  currentTheme: MarkdownTheme,
   themeCss: {
     base: string;
     default: string;
     cobalt: string;
     sage: string;
+    amber: string;
+    slate: string;
   }
 ): Promise<string> {
   // Render markdown to HTML

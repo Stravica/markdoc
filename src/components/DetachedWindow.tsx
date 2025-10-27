@@ -366,6 +366,9 @@ export default function DetachedWindow() {
             onChange={handleContentChange}
             theme={theme}
             markdownTheme={markdownTheme}
+            sidebarOpen={false}
+            sidebarWidth={240}
+            onSidebarResize={() => {}}
           />
         ) : (
           <Viewer content={document.content} theme={markdownTheme} />

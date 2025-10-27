@@ -1016,11 +1016,13 @@ function App() {
       setExportProgress({ stage: 'Loading theme CSS', percent: 15 });
 
       // Load all theme CSS files from frontend
-      const [baseCSS, defaultCSS, cobaltCSS, sageCSS] = await Promise.all([
+      const [baseCSS, defaultCSS, cobaltCSS, sageCSS, amberCSS, slateCSS] = await Promise.all([
         fetch('/themes/base.css').then(r => r.text()),
         fetch('/themes/default.css').then(r => r.text()),
         fetch('/themes/cobalt.css').then(r => r.text()),
         fetch('/themes/sage.css').then(r => r.text()),
+        fetch('/themes/amber.css').then(r => r.text()),
+        fetch('/themes/slate.css').then(r => r.text()),
       ]);
 
       setExportProgress({ stage: 'Rendering HTML', percent: 30 });
@@ -1034,6 +1036,8 @@ function App() {
         default: defaultCSS,
         cobalt: cobaltCSS,
         sage: sageCSS,
+        amber: amberCSS,
+        slate: slateCSS,
       });
 
       setExportProgress({ stage: 'Generating PDF', percent: 50 });
