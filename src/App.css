@@ -2364,7 +2364,7 @@ body {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 32px;
+  width: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2374,6 +2374,11 @@ body {
   z-index: 10;
   transition: opacity 0.2s ease;
   padding: 0;
+  pointer-events: none;
+}
+
+.tab-scroll-button svg {
+  pointer-events: auto;
 }
 
 .tab-scroll-button:hover:not(.disabled) {
