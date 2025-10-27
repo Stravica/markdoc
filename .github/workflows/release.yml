@@ -1,0 +1,194 @@
+name: Create Release
+
+# Set default permissions for all jobs in the workflow
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_type:
+        description: 'Version bump type'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - major
+          - minor
+          - patch
+
+jobs:
+  prepare-release:
+    name: Prepare Release
+    runs-on: ubuntu-latest
+    # Restrict to main branch only
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      new_version: ${{ steps.bump-version.outputs.new_version }}
+      changes: ${{ steps.generate-notes.outputs.changes }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Update Version In All Package Files
+        id: bump-version
+        run: |
+          npm install --no-save semver
+          chmod +x .github/actions-scripts/update-versions.js
+          node .github/actions-scripts/update-versions.js \
+            "${{ github.event.inputs.version_type }}" | tee version_output.txt
+
+          # Extract the new version from the output
+          NEW_VERSION=$(grep "^Version change:" version_output.txt | sed 's/.*→ \(.*\)/\1/')
+          echo "new_version=$NEW_VERSION" >> $GITHUB_OUTPUT
+          echo "New version extracted: $NEW_VERSION"
+
+      - name: Generate Release Notes
+        id: generate-notes
+        run: |
+          # Make script executable
+          chmod +x .github/actions-scripts/generate-release-notes.sh
+
+          # Run script and capture output
+          NOTES=$(.github/actions-scripts/generate-release-notes.sh)
+
+          # Save notes to file and output for GitHub Actions
+          echo "$NOTES" > release_notes.md
+          echo "changes<<EOF" >> $GITHUB_OUTPUT
+          cat release_notes.md >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Commit Version Changes
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add ./package.json ./src-tauri/Cargo.toml ./src-tauri/tauri.conf.json
+
+          # Ensure we have access to the new version
+          NEW_VERSION="${{ steps.bump-version.outputs.new_version }}"
+          echo "Using version: $NEW_VERSION for commit"
+          git commit -m "chore: bump version to v$NEW_VERSION"
+
+      - name: Create Tag
+        run: |
+          NEW_VERSION="${{ steps.bump-version.outputs.new_version }}"
+          echo "Creating tag v$NEW_VERSION"
+          git tag v$NEW_VERSION
+
+      - name: Push Changes and Tags
+        uses: ad-m/github-push-action@master
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          branch: ${{ github.ref }}
+          tags: true
+
+  build-tauri:
+    name: Build Tauri App (${{ matrix.platform }})
+    needs: prepare-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: 'macos-latest'
+            args: '--target aarch64-apple-darwin'
+          - platform: 'macos-latest'
+            args: '--target x86_64-apple-darwin'
+          - platform: 'ubuntu-latest'
+            args: ''
+          - platform: 'windows-latest'
+            args: ''
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.prepare-release.outputs.new_version }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Install Dependencies (Ubuntu)
+        if: matrix.platform == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Install Frontend Dependencies
+        run: npm ci
+
+      - name: Build Tauri App
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v${{ needs.prepare-release.outputs.new_version }}
+          releaseName: 'MarkDoc v${{ needs.prepare-release.outputs.new_version }}'
+          releaseBody: ${{ needs.prepare-release.outputs.changes }}
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
+          includeUpdaterJson: false
+
+      - name: Upload macOS .app Bundle (aarch64)
+        if: matrix.platform == 'macos-latest' && contains(matrix.args, 'aarch64')
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-app-aarch64
+          path: src-tauri/target/aarch64-apple-darwin/release/bundle/macos/MarkDoc.app
+          retention-days: 1
+
+      - name: Upload macOS .app Bundle (x86_64)
+        if: matrix.platform == 'macos-latest' && contains(matrix.args, 'x86_64')
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-app-x86_64
+          path: src-tauri/target/x86_64-apple-darwin/release/bundle/macos/MarkDoc.app
+          retention-days: 1
+
+  attach-app-bundles:
+    name: Attach macOS .app Bundles to Release
+    needs: [prepare-release, build-tauri]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download macOS .app Bundle (aarch64)
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-app-aarch64
+          path: ./MarkDoc-aarch64.app
+
+      - name: Download macOS .app Bundle (x86_64)
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-app-x86_64
+          path: ./MarkDoc-x86_64.app
+
+      - name: Create Zip Archives
+        run: |
+          zip -r MarkDoc_${{ needs.prepare-release.outputs.new_version }}_aarch64.app.zip MarkDoc-aarch64.app
+          zip -r MarkDoc_${{ needs.prepare-release.outputs.new_version }}_x86_64.app.zip MarkDoc-x86_64.app
+
+      - name: Upload .app Bundles to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.prepare-release.outputs.new_version }}
+          files: |
+            MarkDoc_${{ needs.prepare-release.outputs.new_version }}_aarch64.app.zip
+            MarkDoc_${{ needs.prepare-release.outputs.new_version }}_x86_64.app.zip
+          token: ${{ secrets.GITHUB_TOKEN }}
