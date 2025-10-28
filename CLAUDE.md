@@ -54,21 +54,43 @@ The git commit hash ties each build to exact source code, allowing you to:
 markdoc/
 ├── src/                      # React frontend
 │   ├── components/
-│   │   ├── Viewer.tsx       # Markdown preview component
-│   │   └── Editor.tsx       # Split-pane editor with live preview
+│   │   ├── Viewer.tsx       # Markdown preview with themes
+│   │   ├── Editor.tsx       # Split-pane editor with sync scroll
+│   │   ├── TabBar.tsx       # Multi-tab interface
+│   │   ├── TabScrollControls.tsx  # Tab overflow handling
+│   │   ├── OpenTabsDropdown.tsx   # Quick tab navigation
+│   │   ├── DocumentSidebar.tsx    # Document outline
+│   │   ├── PerTabToolbar.tsx      # Per-document controls
+│   │   ├── DetachedWindow.tsx     # Detached window support
+│   │   └── Footer.tsx       # Word count & stats display
 │   ├── hooks/
-│   │   └── useTheme.ts      # OS theme detection hook
+│   │   ├── useTheme.ts      # OS theme detection
+│   │   ├── useMarkdownTheme.ts    # Markdown theme management
+│   │   ├── useSyncScrollSimple.ts # Editor-preview sync
+│   │   ├── useSidebarState.ts     # Sidebar state management
+│   │   └── useDocumentOutline.ts  # Document structure parsing
+│   ├── utils/
+│   │   ├── fileOpening.ts  # Centralized file opening
+│   │   ├── pdfExport.ts     # PDF export functionality
+│   │   └── linkHandler.ts   # External link handling
 │   ├── types/
 │   │   └── index.ts         # TypeScript interfaces
-│   ├── App.tsx              # Main app component with file operations
+│   ├── App.tsx              # Main app with multi-tab support
 │   ├── App.css              # Vanilla CSS with system fonts
 │   └── main.tsx             # React entry point
 ├── src-tauri/               # Rust backend
 │   ├── src/
-│   │   └── lib.rs          # Native menus and event handling
-│   ├── icons/              # App icons
+│   │   ├── lib.rs          # Native menus and event handling
+│   │   ├── document.rs      # Document state management
+│   │   └── export.rs        # Export functionality
+│   ├── build.rs            # Build script for version tracking
+│   ├── icons/              # App icons (Stravica branding)
 │   ├── Cargo.toml          # Rust dependencies
 │   └── tauri.conf.json     # Tauri configuration
+├── public/
+│   └── themes/             # Markdown theme CSS files
+├── docs/
+│   └── techspecs/          # Technical specifications
 └── dist/                   # Vite build output
 ```
 
@@ -115,6 +137,58 @@ All file opening operations MUST use the centralized utility in `src/utils/fileO
 
 Recent files (max 10) persist to localStorage using key: `markdoc-recent-files`
 
+### Multi-Tab Support
+
+The application supports multiple document tabs with intelligent tab management:
+
+- **Tab Bar**: Horizontal tabs with overflow handling
+- **Tab Scrolling**: Automatic scroll buttons when tabs overflow
+- **Open Tabs Dropdown**: Quick access to all open documents (Cmd/Ctrl+Shift+T)
+- **Tab Switching**: Keyboard shortcuts (Cmd/Ctrl+1-9, Tab/Shift+Tab)
+- **Duplicate Prevention**: Files checked before opening to prevent duplicates
+- **Session Restoration**: Automatically reopens documents from previous session
+- **Detached Windows**: Support for floating document windows
+
+### Markdown Themes (public/themes/)
+
+Five built-in themes for rendered markdown:
+- **Default**: Clean, minimal styling
+- **Sage**: Green-tinted professional theme
+- **Cobalt**: Blue-tinted dark theme
+- **Amber**: Warm, golden theme
+- **Slate**: Modern gray theme
+
+Each theme provides custom styling for:
+- Headers with colored accents
+- Code blocks with syntax-appropriate backgrounds
+- Blockquotes with themed borders
+- Tables with alternating row colors
+
+### Synchronized Scrolling (src/hooks/useSyncScrollSimple.ts)
+
+Editor mode features percentage-based synchronized scrolling:
+- Calculates scroll position as percentage (0-1)
+- Applies same percentage to opposite pane
+- Prevents feedback loops with source tracking
+- Position preserved when switching modes
+- See `docs/techspecs/editor-sync-scrolling.md` for details
+
+### Document Outline (src/components/DocumentSidebar.tsx)
+
+Collapsible sidebar showing document structure:
+- Extracts headers from markdown
+- Click to navigate to section
+- Auto-hides on small screens
+- Toggle with sidebar button
+
+### Export Features (src/utils/pdfExport.ts)
+
+PDF export with custom styling:
+- Preserves markdown formatting
+- Applies selected theme to export
+- Optimized page breaks
+- Print-friendly layout
+
 ### Theme Detection (src/hooks/useTheme.ts)
 
 Uses `window.matchMedia('(prefers-color-scheme: dark)')` to detect OS theme preference.
@@ -146,11 +220,39 @@ npm run tauri build
 npm run lint
 ```
 
+## CI/CD Pipeline
+
+### GitHub Actions Release Workflow (.github/workflows/release.yml)
+
+Automated release process triggered by version tags (e.g., `v0.1.4`):
+
+1. **Version Update**: Script updates version in all 3 locations
+2. **Multi-Platform Build**: Builds for macOS (x64 & ARM64), Windows, Linux
+3. **Asset Generation**: Creates DMG, MSI, DEB, AppImage installers
+4. **Release Notes**: Auto-generates from commit messages
+5. **GitHub Release**: Creates release with all artifacts
+
+### Release Process
+
+```bash
+# 1. Update version in package.json, Cargo.toml, tauri.conf.json
+# 2. Commit changes
+git add -A && git commit -m "chore: bump version to v0.1.4"
+
+# 3. Create and push tag
+git tag v0.1.4
+git push origin main --tags
+
+# 4. GitHub Actions automatically builds and releases
+```
+
 ## Build Output Locations
 
 - **macOS App**: `src-tauri/target/release/bundle/macos/MarkDoc.app`
-- **macOS DMG**: `src-tauri/target/release/bundle/dmg/MarkDoc_0.1.0_aarch64.dmg`
-- **Windows**: `src-tauri/target/release/bundle/msi/` (when built on Windows)
+- **macOS DMG**: `src-tauri/target/release/bundle/dmg/MarkDoc_0.1.4_aarch64.dmg`
+- **Windows MSI**: `src-tauri/target/release/bundle/msi/MarkDoc_0.1.4_x64_en-US.msi`
+- **Linux DEB**: `src-tauri/target/release/bundle/deb/markdoc_0.1.4_amd64.deb`
+- **Linux AppImage**: `src-tauri/target/release/bundle/appimage/markdoc_0.1.4_amd64.AppImage`
 
 ## Known Issues & Gotchas
 
@@ -220,30 +322,60 @@ export default {
 ## Testing Checklist
 
 Before releases, verify:
-- [ ] All menu items work (FILE and EDIT menus)
+- [ ] All menu items work (FILE, EDIT, VIEW menus)
 - [ ] File operations (NEW, OPEN, CLOSE, SAVE, SAVE AS)
 - [ ] Recent files tracking and persistence
-- [ ] Edit mode toggle (Cmd+E / Ctrl+E)
+- [ ] Edit mode toggle (Cmd+E / Ctrl+E) with synchronized scrolling
 - [ ] Split-pane editor with live preview
 - [ ] Markdown rendering (headers, lists, code blocks, links, tables, blockquotes)
+- [ ] All 5 markdown themes render correctly
+- [ ] Document outline sidebar navigation
+- [ ] Multi-tab interface with overflow handling
+- [ ] Tab switching keyboard shortcuts (Cmd/Ctrl+1-9, Tab navigation)
+- [ ] Open tabs dropdown functionality
+- [ ] Session restoration on app restart
+- [ ] PDF export with theme preservation
+- [ ] Word count and reading time display
+- [ ] Zoom controls (in/out/reset)
 - [ ] Dark mode switches with OS preference
-- [ ] Keyboard shortcuts work
-- [ ] Unsaved changes warning
-- [ ] Cross-platform compatibility (macOS and Windows)
+- [ ] Native unsaved changes dialogs
+- [ ] Detached window support
+- [ ] File duplicate prevention
+- [ ] OS file associations ("Open With" functionality)
+- [ ] Cross-platform compatibility (macOS, Windows, Linux)
+
+## Recent Features (v0.1.4)
+
+Successfully implemented:
+- ✅ Export to PDF with custom styling
+- ✅ Multiple document tabs with intelligent management
+- ✅ Custom CSS themes (5 built-in themes)
+- ✅ Word count and reading time statistics
+- ✅ Document outline sidebar
+- ✅ Session restoration
+- ✅ Synchronized scrolling in edit mode
+- ✅ Zoom controls
+- ✅ Tab overflow handling
+- ✅ Open tabs dropdown
+- ✅ Native unsaved changes dialogs
+- ✅ Centralized file opening (prevents duplicates)
+- ✅ Detached window support
 
 ## Future Enhancements
 
 Potential features to consider:
-- Export to HTML/PDF
-- Custom CSS themes
+- Export to HTML
+- Custom user-defined themes
 - Markdown table editor
-- Syntax highlighting for code blocks
-- Search within document
-- Word count and reading time
-- Vim/Emacs keybindings
-- Multiple document tabs
+- Syntax highlighting for code blocks in preview
+- Search within document (Cmd/Ctrl+F)
+- Vim/Emacs keybindings option
 - Drag-and-drop file opening
-- Recent files menu (currently just a placeholder)
+- Plugin system for extensions
+- Markdown extensions (mermaid diagrams, math equations)
+- Split view for comparing documents
+- Version control integration
+- Live collaboration features
 
 ## Dependencies to Monitor
 
