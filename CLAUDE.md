@@ -83,6 +83,8 @@ markdoc/
 │   │   ├── lib.rs          # Native menus and event handling
 │   │   ├── document.rs      # Document state management
 │   │   └── export.rs        # Export functionality
+│   ├── wix/                 # Windows installer customization
+│   │   └── file-associations.wxs  # WiX fragment for registry entries
 │   ├── build.rs            # Build script for version tracking
 │   ├── icons/              # App icons (Stravica branding)
 │   ├── Cargo.toml          # Rust dependencies
@@ -200,6 +202,43 @@ Vanilla CSS with:
 - System font stack: `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI"`
 - Dark mode support via CSS media queries
 - No CSS framework dependencies (Tailwind was removed due to v4 PostCSS compatibility issues)
+
+### Windows File Associations (src-tauri/wix/file-associations.wxs)
+
+MarkDoc uses a custom WiX fragment to register as a recommended app on Windows:
+
+**Basic File Association:**
+- Configured in `tauri.conf.json` under `bundle.fileAssociations`
+- Tauri automatically creates basic ProgId entries (`MarkDoc.md`, `MarkDoc.markdown`)
+- Allows double-clicking .md/.markdown files to open in MarkDoc
+
+**Windows "Recommended Apps" Integration:**
+- Custom WiX fragment adds registry entries for proper Windows integration
+- Registers under `HKLM\SOFTWARE\RegisteredApplications` pointing to Capabilities
+- Creates `Capabilities` keys with application metadata:
+  - `ApplicationName`: "MarkDoc"
+  - `ApplicationDescription`: "MarkDoc - A simple markdown viewer and editor by Stravica"
+  - `ApplicationIcon`: Path to MarkDoc.exe
+  - `FileAssociations`: Maps .md and .markdown to their ProgIds
+- Adds `FriendlyAppName` to ProgId keys for proper display in "Open With" dialog
+- Adds entries to `OpenWithProgids` for existing file type associations
+
+**Configuration:**
+- Fragment path: `src-tauri/wix/file-associations.wxs`
+- Referenced in `tauri.conf.json` under `bundle.windows.wix`
+- Component ID: `FileAssociationRegistryEntries`
+- GUID: `8F9C4A5B-2D3E-4C1F-9A8B-7E6D5C4B3A21`
+
+**Result:**
+After installing the MSI, MarkDoc appears:
+- In Windows "Recommended Apps" when right-clicking .md/.markdown files
+- In "Open With" → "Choose another app" with proper branding
+- In Windows Settings → Default Apps
+
+**Platform Notes:**
+- macOS: File associations work through `CFBundleDocumentTypes` in Info.plist (handled by Tauri)
+- Linux: File associations work through .desktop files (handled by Tauri)
+- Windows: Requires additional registry entries (custom WiX fragment)
 
 ## Development Commands
 
@@ -342,6 +381,8 @@ Before releases, verify:
 - [ ] Detached window support
 - [ ] File duplicate prevention
 - [ ] OS file associations ("Open With" functionality)
+- [ ] Windows: MarkDoc appears in "Recommended Apps" list
+- [ ] Windows: MarkDoc shows proper name (not .exe) in "Open With" dialog
 - [ ] Cross-platform compatibility (macOS, Windows, Linux)
 
 ## Recent Features (v0.1.4)
