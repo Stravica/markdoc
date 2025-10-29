@@ -191,6 +191,10 @@
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
+      },
+      "wix": {
+        "fragmentPaths": ["wix/file-associations.wxs"],
+        "componentRefs": ["FileAssociationRegistryEntries"]
       }
     }
   },

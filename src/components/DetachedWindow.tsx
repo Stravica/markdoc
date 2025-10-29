@@ -104,13 +104,15 @@ export default function DetachedWindow() {
       const currentWindow = getCurrentWindow();
 
       const unlisten = await currentWindow.onCloseRequested(async (event) => {
-        // Check if document has unsaved changes (backend or optimistic)
+        // CRITICAL: Always prevent close FIRST (synchronous, before any async operations)
+        // This fixes Windows race condition where preventDefault() is called too late
+        // See: https://github.com/tauri-apps/tauri/issues/12334
+        event.preventDefault();
+
+        // Now check if document has unsaved changes (backend or optimistic)
         const hasUnsavedChanges = document?.has_unsaved_changes || optimisticDirty;
 
         if (hasUnsavedChanges) {
-          // Prevent the window from closing
-          event.preventDefault();
-
           // Show confirmation dialog
           const shouldClose = await ask(
             'This document has unsaved changes. Close anyway?',
@@ -120,12 +122,16 @@ export default function DetachedWindow() {
             }
           );
 
-          // If user confirms, destroy the window (bypasses close handlers)
+          // If user confirms, manually destroy the window
           if (shouldClose) {
             await currentWindow.destroy();
           }
+          // If user cancels, window stays open (already prevented)
+        } else {
+          // No unsaved changes, manually close the window
+          // We still need to call destroy() because we already prevented the default close
+          await currentWindow.destroy();
         }
-        // If no unsaved changes, allow the window to close normally
       });
 
       return unlisten;

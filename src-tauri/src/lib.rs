@@ -68,6 +68,15 @@ impl ExportState {
     }
 }
 
+// State for managing window close requests
+// Provides a Rust-side backup for window close handling, which is more reliable
+// on Windows than JavaScript-only handlers (addresses Tauri bugs #12334, #9504)
+#[derive(Default)]
+struct CloseRequestState {
+    // Track if a close request is being processed to prevent duplicate dialogs
+    in_progress: Mutex<bool>,
+}
+
 #[derive(Serialize)]
 struct VersionInfo {
     version: String,
@@ -762,12 +771,43 @@ fn cancel_export(state: State<ExportState>) -> Result<(), String> {
 
 // ==================== END EXPORT COMMANDS ====================
 
+// ==================== WINDOW CLOSE COMMANDS ====================
+
+#[tauri::command]
+fn respond_to_close_request(
+    app: AppHandle,
+    state: State<CloseRequestState>,
+    window_label: String,
+    should_close: bool,
+) -> Result<(), String> {
+    // Reset in_progress flag
+    {
+        let mut in_progress = state
+            .in_progress
+            .lock()
+            .map_err(|_| "Failed to lock close request state".to_string())?;
+        *in_progress = false;
+    }
+
+    // If user confirmed close, destroy the window
+    if should_close {
+        if let Some(window) = app.get_webview_window(&window_label) {
+            window.destroy().map_err(|e| e.to_string())?;
+        }
+    }
+
+    Ok(())
+}
+
+// ==================== END WINDOW CLOSE COMMANDS ====================
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(ManagedMenuState::default())
         .manage(ManagedDocumentRegistry::new())
         .manage(ExportState::new())
+        .manage(CloseRequestState::default())
         .manage(OpenedFilesState::default())
         // Single-instance plugin: Ensures only one app instance runs at a time.
         // When user tries to open files while app is already running, this
@@ -835,7 +875,8 @@ pub fn run() {
             get_pending_opened_files,
             export_html_command,
             export_pdf_command,
-            cancel_export
+            cancel_export,
+            respond_to_close_request
         ])
         .setup(|app| {
             // MENU ITEMS

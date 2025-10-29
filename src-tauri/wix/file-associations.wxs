@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="TARGETDIR">
+      <Component Id="FileAssociationRegistryEntries" Guid="8F9C4A5B-2D3E-4C1F-9A8B-7E6D5C4B3A21">
+
+        <!-- RegisteredApplications entry for Vista/7/8/10/11 "Default Programs" -->
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\RegisteredApplications"
+                       Name="MarkDoc"
+                       Value="SOFTWARE\Stravica\MarkDoc\Capabilities"
+                       Type="string" />
+
+        <!-- Capabilities keys for proper Windows integration -->
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\Stravica\MarkDoc\Capabilities"
+                       Name="ApplicationDescription"
+                       Value="MarkDoc - A simple markdown viewer and editor by Stravica"
+                       Type="string" />
+
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\Stravica\MarkDoc\Capabilities"
+                       Name="ApplicationIcon"
+                       Value="[INSTALLDIR]MarkDoc.exe,0"
+                       Type="string" />
+
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\Stravica\MarkDoc\Capabilities"
+                       Name="ApplicationName"
+                       Value="MarkDoc"
+                       Type="string"
+                       KeyPath="yes" />
+
+        <!-- File associations for .md files -->
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\Stravica\MarkDoc\Capabilities\FileAssociations"
+                       Name=".md"
+                       Value="MarkDoc.md"
+                       Type="string" />
+
+        <!-- File associations for .markdown files -->
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\Stravica\MarkDoc\Capabilities\FileAssociations"
+                       Name=".markdown"
+                       Value="MarkDoc.markdown"
+                       Type="string" />
+
+        <!-- FriendlyAppName for .md files (shows proper name in "Open With") -->
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\Classes\MarkDoc.md\shell\open"
+                       Name="FriendlyAppName"
+                       Value="MarkDoc"
+                       Type="string" />
+
+        <!-- FriendlyAppName for .markdown files (shows proper name in "Open With") -->
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\Classes\MarkDoc.markdown\shell\open"
+                       Name="FriendlyAppName"
+                       Value="MarkDoc"
+                       Type="string" />
+
+        <!-- Add to OpenWithProgIds for existing file type associations -->
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\Classes\.md\OpenWithProgids"
+                       Name="MarkDoc.md"
+                       Value=""
+                       Type="string" />
+
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\Classes\.markdown\OpenWithProgids"
+                       Name="MarkDoc.markdown"
+                       Value=""
+                       Type="string" />
+
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>
