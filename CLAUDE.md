@@ -240,6 +240,44 @@ After installing the MSI, MarkDoc appears:
 - Linux: File associations work through .desktop files (handled by Tauri)
 - Windows: Requires additional registry entries (custom WiX fragment)
 
+### Window Close Handling (Cross-Platform)
+
+MarkDoc implements unsaved changes protection when closing windows, with special consideration for Windows-specific issues:
+
+**Implementation:**
+- JavaScript close handlers in `App.tsx` (main window) and `DetachedWindow.tsx` (detached windows)
+- Uses `getCurrentWindow().onCloseRequested()` to intercept close events
+- Shows async `ask()` dialog if unsaved changes exist
+- Calls `event.preventDefault()` to prevent close, then `window.destroy()` if user confirms
+
+**Known Windows Issues:**
+
+Several Tauri v2 bugs affect window closing on Windows:
+
+1. **Issue #12334**: `prevent_close()` / `event.preventDefault()` doesn't work reliably in some scenarios
+2. **Issue #9504**: Close handler loses scope after minimize/maximize operations
+3. **Async dialog race conditions**: Timing issues between `preventDefault()` and async dialog completion
+
+**Current Status:**
+- Works reliably on macOS and Linux
+- May experience issues on Windows in edge cases (minimize/maximize sequences, rapid close attempts)
+- Rust-side utility command `respond_to_close_request` available as backup mechanism
+- Known issues are upstream Tauri bugs being tracked by the Tauri team
+
+**Recommendations:**
+- Keep Tauri dependencies updated as bugs are fixed upstream
+- Test on Windows after Tauri updates to verify if issues are resolved
+- For Windows-specific testing, verify close behavior after:
+  - Normal close (X button)
+  - Close after minimize/maximize sequences
+  - Close with multiple windows open
+  - Close with/without unsaved changes
+
+**Code Locations:**
+- Main window handler: `src/App.tsx:1364-1407`
+- Detached window handler: `src/components/DetachedWindow.tsx:101-142`
+- Utility command: `src-tauri/src/lib.rs:776-800`
+
 ## Development Commands
 
 ```bash
