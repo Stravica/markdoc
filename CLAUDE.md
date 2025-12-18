@@ -423,6 +423,10 @@ Before releases, verify:
 - [ ] Windows: MarkDoc shows proper name (not .exe) in "Open With" dialog
 - [ ] Cross-platform compatibility (macOS, Windows, Linux)
 
+### Agent/UI testing workflow (recommended)
+- **Web-mode harness for fast UI e2e**: Run `npm run dev:web` (uses `.env.web` to set `VITE_TARGET=web`) to swap in the mock platform bridge. Dialogs, FS, and backend commands are mocked with deterministic fixtures (`src/fixtures/sample-one.md`, `src/fixtures/sample-two.md`). Use Playwright MCP against `http://localhost:5173` and drive stable selectors (`data-testid` across tabs, toolbar, editor/viewer, sidebar, export overlay). You can trigger menu events via `window.__MARKDOC_MOCK__?.emit('menu://file_open')` in the page context to open fixtures without native dialogs.
+- **Native desktop coverage**: For Tauri-specific behavior (native menus, real dialogs, file associations), use `tauri-driver`/WebDriver after the fast web-mode pass.
+
 ## Recent Features (v0.1.4)
 
 Successfully implemented:

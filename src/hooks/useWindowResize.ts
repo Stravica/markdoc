@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
+import { getCurrentWindow, LogicalSize } from '../platform';
 import { WindowSize, WindowPreferences } from '../types';
 
 // Default window sizes

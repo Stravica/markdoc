@@ -16,7 +16,7 @@ export function ExportOverlay({
   }
 
   return (
-    <div className="export-overlay">
+    <div className="export-overlay" data-testid="export-overlay">
       <div className="export-card">
         <div className="export-icon">
           <svg
@@ -51,6 +51,7 @@ export function ExportOverlay({
           className="export-cancel-btn"
           onClick={onCancel}
           type="button"
+          data-testid="export-cancel-button"
         >
           Cancel
         </button>

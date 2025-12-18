@@ -1,4 +1,4 @@
-import { openUrl } from '@tauri-apps/plugin-opener';
+import { openUrl } from '../platform';
 
 /**
  * Dangerous URL protocols that should never be opened

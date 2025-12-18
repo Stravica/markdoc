@@ -340,7 +340,11 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
   }, []);
 
   return (
-    <div className="editor-with-sidebar" style={{ display: 'flex', height: '100vh', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}>
+    <div
+      className="editor-with-sidebar"
+      style={{ display: 'flex', height: '100vh', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}
+      data-testid="editor-screen"
+    >
       {sidebarOpen && (
         <>
           <div
@@ -372,6 +376,7 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
             width: `${splitPosition}%`,
             '--editor-zoom': zoomLevel,
           } as React.CSSProperties}
+          data-testid="editor-pane"
         >
           <div ref={editorRef} className="h-full" />
         </div>
@@ -387,6 +392,7 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
             width: `${100 - splitPosition}%`,
             '--viewer-zoom': zoomLevel,
           } as React.CSSProperties}
+          data-testid="preview-pane"
         >
           <Viewer
             content={localContent}

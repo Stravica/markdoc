@@ -99,11 +99,11 @@ export function TabBar({
   };
 
   return (
-    <div ref={tabBarRef} className="tab-bar-wrapper">
+    <div ref={tabBarRef} className="tab-bar-wrapper" data-testid="tab-bar">
       <div className="tab-bar">
         <div className="tab-list-container">
           <TabScrollControls containerRef={tabListRef} activeTabId={activeTabId ?? undefined} />
-          <div ref={tabListRef} className="tab-list">
+          <div ref={tabListRef} className="tab-list" data-testid="tab-list">
             {tabs.map((tab, index) => {
             const isActive = tab.id === activeTabId;
             const isDragging = draggedIndex === index;
@@ -113,6 +113,7 @@ export function TabBar({
               <div
                 key={tab.id}
                 data-tab-id={tab.id}
+                data-testid="tab-item"
                 className={`tab ${isActive ? 'tab-active' : ''} ${isDragging ? 'tab-dragging' : ''} ${isDragOver ? 'tab-drag-over' : ''}`}
                 draggable
                 onClick={() => onTabClick(tab.id)}
@@ -134,6 +135,7 @@ export function TabBar({
                   className="tab-close"
                   onClick={(e) => handleCloseClick(e, tab.id)}
                   aria-label="Close tab"
+                  data-testid="tab-close-button"
                 >
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <line x1="18" y1="6" x2="6" y2="18" />
@@ -166,6 +168,7 @@ export function TabBar({
               className="toolbar-button"
               onClick={onNew}
               aria-label="New document"
+              data-testid="new-document-button"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19" />
@@ -178,6 +181,7 @@ export function TabBar({
               className="toolbar-button"
               onClick={onHelp}
               aria-label="Help"
+              data-testid="help-button"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10" />
