@@ -1751,7 +1751,7 @@ body {
 .viewer-with-sidebar,
 .editor-with-sidebar {
   display: flex;
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
 }
 

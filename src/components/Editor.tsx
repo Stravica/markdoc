@@ -342,7 +342,7 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
   return (
     <div
       className="editor-with-sidebar"
-      style={{ display: 'flex', height: '100vh', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}
+      style={{ display: 'flex', height: '100%', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}
       data-testid="editor-screen"
     >
       {sidebarOpen && (
