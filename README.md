@@ -170,6 +170,18 @@ npm run tauri dev
 npm run tauri build
 ```
 
+### End-to-End Tests (Playwright)
+
+```bash
+# Install dev dependencies (adds Playwright) and its browsers once
+npm install
+npx playwright install --with-deps
+
+# Run the suite (starts dev:web on port 1420 unless already running)
+npm run test:e2e        # headless
+npm run test:e2e:headed # headed/debug
+```
+
 ### Build Output
 
 After building, you'll find the installers in:

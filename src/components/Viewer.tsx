@@ -397,7 +397,7 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   return (
     <div
       className={`viewer-with-sidebar theme-${theme}`}
-      style={{ display: 'flex', height: '100vh', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}
+      style={{ display: 'flex', height: '100%', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}
       data-testid="viewer-screen"
     >
       {sidebarOpen && (
@@ -426,7 +426,7 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
       )}
       <div
         ref={setScrollContainerRef}
-        className="viewer-content h-screen overflow-auto"
+        className="viewer-content h-full overflow-auto"
         onScroll={handleScroll}
         style={{ flex: 1, position: 'relative' }}
         data-testid="viewer-scroll"
