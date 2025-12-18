@@ -27,3 +27,5 @@ docs/ai/
 *.njsproj
 *.sln
 *.sw?
+
+.playwright-mcp/

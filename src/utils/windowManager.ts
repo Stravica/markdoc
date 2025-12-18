@@ -1,5 +1,5 @@
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { DocumentId } from '../types';
+import { createWebviewWindow } from '../platform';
 
 /**
  * Creates a detached window for a given document
@@ -11,7 +11,7 @@ export async function createDetachedWindow(
   editMode: boolean = false,
   size?: { width: number; height: number },
   autosize: boolean = false
-): Promise<WebviewWindow> {
+): Promise<ReturnType<typeof createWebviewWindow>> {
   const windowLabel = `detached_${docId}`;
 
   // Use provided size or default to 1000x800
@@ -19,7 +19,7 @@ export async function createDetachedWindow(
   const windowHeight = size?.height ?? 800;
 
   // Create the WebviewWindow with editMode and autosize in query params
-  const window = new WebviewWindow(windowLabel, {
+  const window = createWebviewWindow(windowLabel, {
     url: `/detached.html?docId=${docId}&editMode=${editMode}&autosize=${autosize}`,
     title: title || 'Untitled',
     width: windowWidth,

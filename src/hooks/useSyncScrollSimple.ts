@@ -25,6 +25,19 @@ interface UseSyncScrollReturn {
 
 type ScrollSource = 'editor' | 'viewer' | null;
 
+// Boundary threshold in pixels - when within this distance from top/bottom, snap to exact boundary
+const BOUNDARY_THRESHOLD = 50;
+
+/**
+ * Check if scroll position is near top or bottom boundary
+ */
+const isNearBoundary = (scrollTop: number, maxScroll: number, threshold: number): 'top' | 'bottom' | null => {
+  if (maxScroll <= 0) return null;
+  if (scrollTop <= threshold) return 'top';
+  if (scrollTop >= maxScroll - threshold) return 'bottom';
+  return null;
+};
+
 export function useSyncScrollSimple(
   getEditorView: () => EditorView | null,  // Changed to getter function
   _content: string,  // Kept for API compatibility but not used in simplified version
@@ -48,6 +61,11 @@ export function useSyncScrollSimple(
   // Track scroll source to prevent feedback loops
   const scrollSourceRef = useRef<ScrollSource>(null);
   const isScrollingRef = useRef(false);
+
+  // Keep enabled flag in sync with caller preference (e.g., auto-scroll toggle)
+  useEffect(() => {
+    setEnabled(initialEnabled);
+  }, [initialEnabled]);
 
   /**
    * Simple function to calculate scroll percentage
@@ -78,15 +96,17 @@ export function useSyncScrollSimple(
    * Clear scroll lock after a brief period
    */
   const clearScrollLock = useCallback(() => {
-    // Simple timeout to prevent feedback
+    // Short timeout to prevent feedback loops while staying responsive at boundaries
     setTimeout(() => {
       scrollSourceRef.current = null;
       isScrollingRef.current = false;
-    }, 100);
+    }, 50);
   }, []);
 
   /**
-   * Sync viewer scroll based on editor position (simplified)
+   * Sync viewer scroll based on editor position (with boundary-aware snapping)
+   * Boundary checks happen on every event to ensure tight alignment at document edges,
+   * while percentage-based sync is throttled to prevent feedback loops.
    */
   const syncViewerFromEditor = useCallback((view: EditorView) => {
     const currentScrollContainerRef = scrollContainerRefState.current;
@@ -95,18 +115,36 @@ export function useSyncScrollSimple(
       return;
     }
 
-    // Prevent concurrent scrolling
+    const editorScrollTop = view.scrollDOM.scrollTop;
+    const editorMaxScroll = view.scrollDOM.scrollHeight - view.scrollDOM.clientHeight;
+    const viewerMaxScroll = currentScrollContainerRef.scrollHeight - currentScrollContainerRef.clientHeight;
+
+    // Check if near boundary FIRST - boundary snaps should ALWAYS happen regardless of scroll lock
+    // This ensures tight alignment at document edges even during rapid scrolling
+    const boundary = isNearBoundary(editorScrollTop, editorMaxScroll, BOUNDARY_THRESHOLD);
+
+    if (boundary === 'top') {
+      scrollSourceRef.current = 'editor';
+      currentScrollContainerRef.scrollTop = 0;
+      clearScrollLock();
+      return;
+    }
+
+    if (boundary === 'bottom') {
+      scrollSourceRef.current = 'editor';
+      currentScrollContainerRef.scrollTop = viewerMaxScroll;
+      clearScrollLock();
+      return;
+    }
+
+    // For percentage-based sync (middle of document), use the lock to prevent feedback loops
     if (isScrollingRef.current) return;
     isScrollingRef.current = true;
 
     try {
-      // Get editor scroll percentage
-      const editorPercent = getScrollPercentage(view.scrollDOM);
-
-      // Apply to viewer
       scrollSourceRef.current = 'editor';
+      const editorPercent = getScrollPercentage(view.scrollDOM);
       applyScrollPercentage(currentScrollContainerRef, editorPercent);
-
       clearScrollLock();
     } catch (error) {
       console.error('Error syncing viewer scroll:', error);
@@ -115,7 +153,9 @@ export function useSyncScrollSimple(
   }, [enabled, getScrollPercentage, applyScrollPercentage, clearScrollLock]);
 
   /**
-   * Sync editor scroll based on viewer position (simplified)
+   * Sync editor scroll based on viewer position (with boundary-aware snapping)
+   * Boundary checks happen on every event to ensure tight alignment at document edges,
+   * while percentage-based sync is throttled to prevent feedback loops.
    */
   const syncEditorFromViewer = useCallback((event: React.UIEvent<HTMLDivElement>) => {
     const editorView = getEditorView();  // Get current editor view
@@ -134,18 +174,36 @@ export function useSyncScrollSimple(
       return;
     }
 
-    // Prevent concurrent scrolling
+    const viewerScrollTop = container.scrollTop;
+    const viewerMaxScroll = container.scrollHeight - container.clientHeight;
+    const editorMaxScroll = editorScrollHeight - editorClientHeight;
+
+    // Check if near boundary FIRST - boundary snaps should ALWAYS happen regardless of scroll lock
+    // This ensures tight alignment at document edges even during rapid scrolling
+    const boundary = isNearBoundary(viewerScrollTop, viewerMaxScroll, BOUNDARY_THRESHOLD);
+
+    if (boundary === 'top') {
+      scrollSourceRef.current = 'viewer';
+      editorView.scrollDOM.scrollTop = 0;
+      clearScrollLock();
+      return;
+    }
+
+    if (boundary === 'bottom') {
+      scrollSourceRef.current = 'viewer';
+      editorView.scrollDOM.scrollTop = editorMaxScroll;
+      clearScrollLock();
+      return;
+    }
+
+    // For percentage-based sync (middle of document), use the lock to prevent feedback loops
     if (isScrollingRef.current) return;
     isScrollingRef.current = true;
 
     try {
-      // Get viewer scroll percentage
-      const viewerPercent = getScrollPercentage(container);
-
-      // Apply to editor
       scrollSourceRef.current = 'viewer';
+      const viewerPercent = getScrollPercentage(container);
       applyScrollPercentage(editorView.scrollDOM, viewerPercent);
-
       clearScrollLock();
     } catch (error) {
       console.error('Error syncing editor scroll:', error);

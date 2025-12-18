@@ -395,7 +395,11 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   }, [headings]);
 
   return (
-    <div className={`viewer-with-sidebar theme-${theme}`} style={{ display: 'flex', height: '100vh', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}>
+    <div
+      className={`viewer-with-sidebar theme-${theme}`}
+      style={{ display: 'flex', height: '100%', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}
+      data-testid="viewer-screen"
+    >
       {sidebarOpen && (
         <>
           <div
@@ -422,14 +426,16 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
       )}
       <div
         ref={setScrollContainerRef}
-        className="viewer-content h-screen overflow-auto"
+        className="viewer-content h-full overflow-auto"
         onScroll={handleScroll}
         style={{ flex: 1, position: 'relative' }}
+        data-testid="viewer-scroll"
       >
         <div className="max-w-4xl mx-auto px-8 py-4">
           <div
             ref={setContentRef}
             className={`markdown-body prose dark:prose-invert max-w-none ${isWelcomeMessage ? 'welcome-message' : ''}`}
+            data-testid="markdown-preview"
           />
         </div>
         {tooltipState.visible && tooltipState.element && (

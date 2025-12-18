@@ -3,7 +3,7 @@ import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSp
 import { EditorState, Compartment } from '@codemirror/state';
 import { markdown } from '@codemirror/lang-markdown';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language';
@@ -105,6 +105,7 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
       ...historyKeymap,
       ...searchKeymap,
       ...completionKeymap,
+      indentWithTab,
     ]),
     markdown(),
     EditorView.lineWrapping,
@@ -340,7 +341,11 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
   }, []);
 
   return (
-    <div className="editor-with-sidebar" style={{ display: 'flex', height: '100vh', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}>
+    <div
+      className="editor-with-sidebar"
+      style={{ display: 'flex', height: '100%', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}
+      data-testid="editor-screen"
+    >
       {sidebarOpen && (
         <>
           <div
@@ -372,6 +377,7 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
             width: `${splitPosition}%`,
             '--editor-zoom': zoomLevel,
           } as React.CSSProperties}
+          data-testid="editor-pane"
         >
           <div ref={editorRef} className="h-full" />
         </div>
@@ -387,6 +393,7 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
             width: `${100 - splitPosition}%`,
             '--viewer-zoom': zoomLevel,
           } as React.CSSProperties}
+          data-testid="preview-pane"
         >
           <Viewer
             content={localContent}

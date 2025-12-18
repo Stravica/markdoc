@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:web": "vite --mode web",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "sh -c '. \"$HOME/.cargo/env\" && tauri'",
     "tauri:dev": "sh -c '. \"$HOME/.cargo/env\" && tauri dev'",
     "tauri:build": "sh -c '. \"$HOME/.cargo/env\" && tauri build'",
     "tauri:icon": "npx tauri icon public/logo-icon-white.png",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
     "cargo:clean": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo clean'",
     "cargo:check": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo check'",
     "cargo:build": "sh -c '. \"$HOME/.cargo/env\" && cd src-tauri && cargo build'"
@@ -41,6 +44,8 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "playwright": "^1.49.1",
     "@tailwindcss/postcss": "^4.1.14",
     "@tauri-apps/cli": "^2",
     "@types/react": "^19.1.8",

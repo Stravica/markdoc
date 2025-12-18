@@ -1,9 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { open, save, ask } from '@tauri-apps/plugin-dialog';
-import { writeTextFile } from '@tauri-apps/plugin-fs';
-import { getCurrentWindow } from '@tauri-apps/api/window';
-import { listen, UnlistenFn } from '@tauri-apps/api/event';
-import { invoke } from '@tauri-apps/api/core';
+import { open, save, ask, writeTextFile, getCurrentWindow, listen, type UnlistenFn, invoke } from './platform';
 import { Viewer } from './components/Viewer';
 import { Editor } from './components/Editor';
 import { PerTabToolbar } from './components/PerTabToolbar';
@@ -1444,7 +1440,7 @@ function App() {
   }, [documents, activeDocument, editModes]);
 
   return (
-    <div className="h-screen w-screen" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <div className="h-screen w-screen" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }} data-testid="app-shell">
       <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible', zIndex: 10000 }}>
         <TabBar
           tabs={tabs}

@@ -66,7 +66,7 @@ export function PerTabToolbar({
   };
 
   return (
-    <div className="tab-toolbar">
+    <div className="tab-toolbar" data-testid="per-tab-toolbar">
       <div className="toolbar-left">
         <div className="toolbar-group">
           <Tooltip content="Save (Cmd+S)">
@@ -75,6 +75,7 @@ export function PerTabToolbar({
               onClick={onSave}
               disabled={saveDisabled}
               aria-label="Save file"
+              data-testid="save-button"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
@@ -88,6 +89,7 @@ export function PerTabToolbar({
               className="toolbar-button"
               onClick={onSaveAs}
               aria-label="Save file as"
+              data-testid="save-as-button"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
@@ -110,6 +112,7 @@ export function PerTabToolbar({
               disabled={!isDocumentOpen}
               value=""
               aria-label="Export"
+              data-testid="export-select"
             >
               <option value="" disabled>Export</option>
               <option value="html">HTML</option>
@@ -137,6 +140,7 @@ export function PerTabToolbar({
               onClick={onZoomOut}
               disabled={zoomOutDisabled}
               aria-label="Zoom out"
+              data-testid="zoom-out-button"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="8" />
@@ -150,6 +154,7 @@ export function PerTabToolbar({
               className="toolbar-button zoom-display"
               onClick={onZoomReset}
               aria-label={`Zoom: ${zoomPercentage}%. Click to reset`}
+              data-testid="zoom-reset-button"
             >
               {zoomPercentage}%
             </button>
@@ -160,6 +165,7 @@ export function PerTabToolbar({
               onClick={onZoomIn}
               disabled={zoomInDisabled}
               aria-label="Zoom in"
+              data-testid="zoom-in-button"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="8" />
@@ -177,6 +183,7 @@ export function PerTabToolbar({
               className={`toolbar-button ${autosize ? 'toolbar-button-active' : ''}`}
               onClick={onToggleAutosize}
               aria-label="Toggle auto-resize"
+              data-testid="toggle-autosize"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
@@ -189,6 +196,7 @@ export function PerTabToolbar({
                 className={`toolbar-button ${autoScroll ? 'toolbar-button-active' : ''}`}
                 onClick={onToggleAutoScroll}
                 aria-label="Toggle auto-scroll"
+                data-testid="toggle-autoscroll"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M12 2v20M5 12l7-7 7 7" />
@@ -201,6 +209,7 @@ export function PerTabToolbar({
               className="toolbar-button"
               onClick={onToggleMode}
               aria-label={editMode ? 'Switch to View Mode' : 'Switch to Edit Mode'}
+              data-testid="toggle-mode-button"
             >
               {editMode ? (
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -220,6 +229,7 @@ export function PerTabToolbar({
               className={`toolbar-button ${sidebarOpen ? 'toolbar-button-active' : ''}`}
               onClick={onToggleSidebar}
               aria-label={sidebarOpen ? 'Hide content sidebar' : 'Show content sidebar'}
+              data-testid="toggle-sidebar-button"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
@@ -229,7 +239,7 @@ export function PerTabToolbar({
           </Tooltip>
           <div className="toolbar-separator" />
           <Tooltip content="Theme">
-            <select className="theme-select" value={theme} onChange={handleThemeChange}>
+            <select className="theme-select" value={theme} onChange={handleThemeChange} data-testid="theme-select">
               <option value="default">Default</option>
               <option value="cobalt">Cobalt</option>
               <option value="sage">Sage</option>

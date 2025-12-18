@@ -85,6 +85,7 @@ const OpenTabsDropdown: React.FC<OpenTabsDropdownProps> = ({ tabs, onTabClick })
           onClick={() => setIsOpen(!isOpen)}
           aria-label={`Open tabs menu, ${tabs.length} tabs open`}
           aria-expanded={isOpen}
+          data-testid="open-tabs-button"
         >
           <svg width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -101,6 +102,7 @@ const OpenTabsDropdown: React.FC<OpenTabsDropdownProps> = ({ tabs, onTabClick })
             top: `${dropdownPosition.top}px`,
             right: `${dropdownPosition.right}px`,
           }}
+          data-testid="open-tabs-dropdown"
         >
           <div className="dropdown-title">Open Tabs</div>
           {tabs.length === 0 ? (
@@ -113,6 +115,7 @@ const OpenTabsDropdown: React.FC<OpenTabsDropdownProps> = ({ tabs, onTabClick })
                   className={`open-tab-item ${tab.isActive ? 'open-tab-item-active' : ''}`}
                   onClick={() => handleTabClick(tab.id)}
                   title={tab.path}
+                  data-testid="open-tabs-item"
                 >
                   <svg
                     className="open-tab-icon"

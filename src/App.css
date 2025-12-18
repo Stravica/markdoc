@@ -180,6 +180,7 @@ body {
 
 .editor-pane .cm-scroller {
   overflow: auto !important;
+  padding: 16px 24px 24px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -211,7 +212,9 @@ body {
 }
 
 .preview-pane {
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   /* Zoom applied to markdown-body via CSS variable */
 }
 
@@ -266,10 +269,6 @@ body {
 
 .h-full {
   height: 100%;
-}
-
-.h-screen {
-  height: 100vh;
 }
 
 .w-screen {
@@ -1751,7 +1750,7 @@ body {
 .viewer-with-sidebar,
 .editor-with-sidebar {
   display: flex;
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
 }
 

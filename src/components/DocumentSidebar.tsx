@@ -61,7 +61,7 @@ export function DocumentSidebar({ headings, onNavigate, activeHeadingId }: Docum
 
   if (headings.length === 0) {
     return (
-      <div className="document-sidebar">
+      <div className="document-sidebar" data-testid="document-sidebar">
         <div className="sidebar-header">
           <h3>Contents</h3>
         </div>
@@ -73,7 +73,7 @@ export function DocumentSidebar({ headings, onNavigate, activeHeadingId }: Docum
   }
 
   return (
-    <div className="document-sidebar">
+    <div className="document-sidebar" data-testid="document-sidebar">
       <div className="sidebar-header">
         <h3>Contents</h3>
       </div>
@@ -92,6 +92,7 @@ export function DocumentSidebar({ headings, onNavigate, activeHeadingId }: Docum
                 key={`${heading.id}-${index}`}
                 className={`sidebar-item level-${heading.level} ${isActive ? 'active' : ''}`}
                 style={{ paddingLeft: `${indent}px` }}
+                data-testid="sidebar-item"
               >
                 <a
                   href={`#${heading.id}`}

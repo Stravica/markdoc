@@ -1,9 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getCurrentWindow } from '@tauri-apps/api/window';
-import { listen, UnlistenFn } from '@tauri-apps/api/event';
-import { invoke } from '@tauri-apps/api/core';
-import { writeTextFile } from '@tauri-apps/plugin-fs';
-import { save, ask } from '@tauri-apps/plugin-dialog';
+import { getCurrentWindow, listen, type UnlistenFn, invoke, writeTextFile, save, ask } from '../platform';
 import { Viewer } from './Viewer';
 import { Editor } from './Editor';
 import { Footer } from './Footer';
