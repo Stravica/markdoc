@@ -3,13 +3,7 @@ import { openUrl } from '../platform';
 /**
  * Dangerous URL protocols that should never be opened
  */
-const DANGEROUS_PROTOCOLS = [
-  'javascript:',
-  'data:',
-  'vbscript:',
-  'file:',
-  'about:',
-];
+const DANGEROUS_PROTOCOLS = ['javascript:', 'data:', 'vbscript:', 'file:', 'about:'];
 
 /**
  * Safe protocols that can be opened in the system browser
@@ -20,11 +14,11 @@ const SAFE_EXTERNAL_PROTOCOLS = ['http:', 'https:'];
  * Link type classification
  */
 export type LinkType =
-  | 'external'      // http/https links
-  | 'dangerous'     // javascript:, data:, etc.
-  | 'invalid'       // malformed URLs
-  | 'hash'          // Same-page anchors (#section)
-  | 'relative';     // Relative paths (./file.md, ../other.md)
+  | 'external' // http/https links
+  | 'dangerous' // javascript:, data:, etc.
+  | 'invalid' // malformed URLs
+  | 'hash' // Same-page anchors (#section)
+  | 'relative'; // Relative paths (./file.md, ../other.md)
 
 export interface LinkInfo {
   type: LinkType;
@@ -156,7 +150,7 @@ export async function handleLink(href: string, _currentFilePath?: string | null)
  */
 export function interceptLinksInContainer(
   container: HTMLElement,
-  currentFilePath?: string | null
+  currentFilePath?: string | null,
 ): () => void {
   const clickHandler = (e: MouseEvent) => {
     // Find the closest anchor tag

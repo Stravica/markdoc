@@ -43,6 +43,7 @@ MarkDoc uses a **semantic version + git commit hash** system to ensure exact bui
 
 **Why Git Commit Hash?**
 The git commit hash ties each build to exact source code, allowing you to:
+
 1. Verify you're working with the correct build
 2. Reproduce bugs by checking out the exact commit
 3. Track which features/fixes are in a given build
@@ -106,6 +107,7 @@ Menus are built using Tauri's MenuBuilder API and emit events to the React front
 - **EDIT Menu**: Standard actions (undo, redo, cut, copy, paste) + EDIT MODE toggle
 
 Events emitted:
+
 - `menu-file-new`
 - `menu-file-open`
 - `menu-file-close`
@@ -118,15 +120,18 @@ Events emitted:
 **CRITICAL: Centralized File Opening Architecture**
 
 All file opening operations MUST use the centralized utility in `src/utils/fileOpening.ts`. This ensures:
+
 1. **No duplicate tabs**: Files are checked against existing documents before opening
 2. **Main window only**: Files from OS (Finder/Explorer, "Open With", drag-and-drop) ALWAYS open as tabs in the main window, never in detached windows
 3. **Consistent behavior**: Manual File > Open, OS file actions, session restore, and recent files all use the same logic
 
 **Key Functions:**
+
 - `openFileInMainWindow(filePath, content, timestamp, activeDoc)` - Core function with duplicate detection
 - `openFileByPath(filePath, activeDoc)` - Convenience wrapper that reads file content
 
 **Usage Locations:**
+
 - Manual file opening: `openFile()` callback in App.tsx
 - OS file opening (runtime): `file://open-request` event listener in App.tsx
 - OS file opening (startup): Pending files handler in initialization
@@ -134,6 +139,7 @@ All file opening operations MUST use the centralized utility in `src/utils/fileO
 - Single-instance plugin: Emits `file://open-request` when second instance attempted
 
 **Backend Integration:**
+
 - `RunEvent::Opened` in lib.rs: Handles OS file associations, emits `file://open-request`
 - `tauri-plugin-single-instance`: Prevents multiple instances, emits `file://open-request` for second instance file opens
 
@@ -154,6 +160,7 @@ The application supports multiple document tabs with intelligent tab management:
 ### Markdown Themes (public/themes/)
 
 Five built-in themes for rendered markdown:
+
 - **Default**: Clean, minimal styling
 - **Sage**: Green-tinted professional theme
 - **Cobalt**: Blue-tinted dark theme
@@ -161,6 +168,7 @@ Five built-in themes for rendered markdown:
 - **Slate**: Modern gray theme
 
 Each theme provides custom styling for:
+
 - Headers with colored accents
 - Code blocks with syntax-appropriate backgrounds
 - Blockquotes with themed borders
@@ -169,6 +177,7 @@ Each theme provides custom styling for:
 ### Synchronized Scrolling (src/hooks/useSyncScrollSimple.ts)
 
 Editor mode features percentage-based synchronized scrolling:
+
 - Calculates scroll position as percentage (0-1)
 - Applies same percentage to opposite pane
 - Prevents feedback loops with source tracking
@@ -178,6 +187,7 @@ Editor mode features percentage-based synchronized scrolling:
 ### Document Outline (src/components/DocumentSidebar.tsx)
 
 Collapsible sidebar showing document structure:
+
 - Extracts headers from markdown
 - Click to navigate to section
 - Auto-hides on small screens
@@ -186,6 +196,7 @@ Collapsible sidebar showing document structure:
 ### Export Features (src/utils/pdfExport.ts)
 
 PDF export with custom styling:
+
 - Preserves markdown formatting
 - Applies selected theme to export
 - Optimized page breaks
@@ -199,6 +210,7 @@ CSS applies theme via `@media (prefers-color-scheme: dark)` queries.
 ### Styling Approach (src/App.css)
 
 Vanilla CSS with:
+
 - System font stack: `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI"`
 - Dark mode support via CSS media queries
 - No CSS framework dependencies (Tailwind was removed due to v4 PostCSS compatibility issues)
@@ -208,11 +220,13 @@ Vanilla CSS with:
 MarkDoc uses a custom WiX fragment to register as a recommended app on Windows:
 
 **Basic File Association:**
+
 - Configured in `tauri.conf.json` under `bundle.fileAssociations`
 - Tauri automatically creates basic ProgId entries (`MarkDoc.md`, `MarkDoc.markdown`)
 - Allows double-clicking .md/.markdown files to open in MarkDoc
 
 **Windows "Recommended Apps" Integration:**
+
 - Custom WiX fragment adds registry entries for proper Windows integration
 - Registers under `HKLM\SOFTWARE\RegisteredApplications` pointing to Capabilities
 - Creates `Capabilities` keys with application metadata:
@@ -224,6 +238,7 @@ MarkDoc uses a custom WiX fragment to register as a recommended app on Windows:
 - Adds entries to `OpenWithProgids` for existing file type associations
 
 **Configuration:**
+
 - Fragment path: `src-tauri/wix/file-associations.wxs`
 - Referenced in `tauri.conf.json` under `bundle.windows.wix`
 - Component ID: `FileAssociationRegistryEntries`
@@ -231,11 +246,13 @@ MarkDoc uses a custom WiX fragment to register as a recommended app on Windows:
 
 **Result:**
 After installing the MSI, MarkDoc appears:
+
 - In Windows "Recommended Apps" when right-clicking .md/.markdown files
 - In "Open With" → "Choose another app" with proper branding
 - In Windows Settings → Default Apps
 
 **Platform Notes:**
+
 - macOS: File associations work through `CFBundleDocumentTypes` in Info.plist (handled by Tauri)
 - Linux: File associations work through .desktop files (handled by Tauri)
 - Windows: Requires additional registry entries (custom WiX fragment)
@@ -245,6 +262,7 @@ After installing the MSI, MarkDoc appears:
 MarkDoc implements unsaved changes protection when closing windows, with special consideration for Windows-specific issues:
 
 **Implementation:**
+
 - JavaScript close handlers in `App.tsx` (main window) and `DetachedWindow.tsx` (detached windows)
 - Uses `getCurrentWindow().onCloseRequested()` to intercept close events
 - Shows async `ask()` dialog if unsaved changes exist
@@ -259,12 +277,14 @@ Several Tauri v2 bugs affect window closing on Windows:
 3. **Async dialog race conditions**: Timing issues between `preventDefault()` and async dialog completion
 
 **Current Status:**
+
 - Works reliably on macOS and Linux
 - May experience issues on Windows in edge cases (minimize/maximize sequences, rapid close attempts)
 - Rust-side utility command `respond_to_close_request` available as backup mechanism
 - Known issues are upstream Tauri bugs being tracked by the Tauri team
 
 **Recommendations:**
+
 - Keep Tauri dependencies updated as bugs are fixed upstream
 - Test on Windows after Tauri updates to verify if issues are resolved
 - For Windows-specific testing, verify close behavior after:
@@ -274,6 +294,7 @@ Several Tauri v2 bugs affect window closing on Windows:
   - Close with/without unsaved changes
 
 **Code Locations:**
+
 - Main window handler: `src/App.tsx:1364-1407`
 - Detached window handler: `src/components/DetachedWindow.tsx:101-142`
 - Utility command: `src-tauri/src/lib.rs:776-800`
@@ -334,10 +355,13 @@ git push origin main --tags
 ## Known Issues & Gotchas
 
 ### Bundle Identifier
+
 The bundle identifier is `com.stravica.markdoc`. Avoid using identifiers that end with `.app`, as that conflicts with the macOS bundle extension.
 
 ### Chunk Size Warning
+
 The main JS bundle is ~1MB due to CodeMirror and markdown-it. Consider code-splitting if this becomes an issue:
+
 ```javascript
 // vite.config.ts
 build: {
@@ -353,13 +377,16 @@ build: {
 ```
 
 ### Rust Toolchain Required
+
 Development requires Rust stable toolchain. Install via:
+
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 rustup default stable
 ```
 
 ### Tailwind CSS Was Removed
+
 Originally attempted to use Tailwind CSS v4, but PostCSS compatibility issues led to switching to vanilla CSS. Do not re-add Tailwind without careful consideration.
 
 ### Tauri Menu State Caveats (macOS)
@@ -376,29 +403,34 @@ When manipulating native menus on macOS with Tauri 2:
 ## Configuration Files
 
 ### tauri.conf.json
+
 - Product name, version, bundle identifier
 - Window settings (1200x800 default, 600x400 minimum)
 - Build commands and paths
 - Plugin configuration (must be empty object `{}`)
 
 ### Cargo.toml
+
 - Rust dependencies (all version "2.4")
 - Library name must be `markdoc_lib` to avoid Windows conflicts
 
 ### postcss.config.js
+
 Currently configured for potential future needs:
+
 ```javascript
 export default {
   plugins: {
     '@tailwindcss/postcss': {},
     autoprefixer: {},
   },
-}
+};
 ```
 
 ## Testing Checklist
 
 Before releases, verify:
+
 - [ ] All menu items work (FILE, EDIT, VIEW menus)
 - [ ] File operations (NEW, OPEN, CLOSE, SAVE, SAVE AS)
 - [ ] Recent files tracking and persistence
@@ -424,12 +456,14 @@ Before releases, verify:
 - [ ] Cross-platform compatibility (macOS, Windows, Linux)
 
 ### Agent/UI testing workflow (recommended)
+
 - **Web-mode harness for fast UI e2e**: Run `npm run dev:web` (uses `.env.web` to set `VITE_TARGET=web`) to swap in the mock platform bridge. Dialogs, FS, and backend commands are mocked with deterministic fixtures (`src/fixtures/sample-one.md`, `src/fixtures/sample-two.md`). Use Playwright MCP against `http://localhost:5173` and drive stable selectors (`data-testid` across tabs, toolbar, editor/viewer, sidebar, export overlay). You can trigger menu events via `window.__MARKDOC_MOCK__?.emit('menu://file_open')` in the page context to open fixtures without native dialogs.
 - **Native desktop coverage**: For Tauri-specific behavior (native menus, real dialogs, file associations), use `tauri-driver`/WebDriver after the fast web-mode pass.
 
 ## Recent Features (v0.1.4)
 
 Successfully implemented:
+
 - ✅ Export to PDF with custom styling
 - ✅ Multiple document tabs with intelligent management
 - ✅ Custom CSS themes (5 built-in themes)
@@ -447,6 +481,7 @@ Successfully implemented:
 ## Future Enhancements
 
 Potential features to consider:
+
 - Export to HTML
 - Custom user-defined themes
 - Markdown table editor
@@ -463,6 +498,7 @@ Potential features to consider:
 ## Dependencies to Monitor
 
 Key dependencies that should be kept up-to-date:
+
 - `tauri` and all `tauri-plugin-*` packages
 - `@codemirror/*` packages
 - `markdown-it`

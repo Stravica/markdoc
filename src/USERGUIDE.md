@@ -37,7 +37,7 @@ aaA lightweight, elegant Markdown editor with live preview and powerful features
 MarkDoc supports full CommonMark syntax including:
 
 - Headers, lists, and blockquotes
-- **Bold**, *italic*, and ~~strikethrough~~ text
+- **Bold**, _italic_, and ~~strikethrough~~ text
 - Inline `code` and fenced code blocks
 - Tables and horizontal rules
 - Links and images
@@ -65,6 +65,7 @@ Syntax highlighting for popular languages:
 - Bash, Markdown, and more
 
 Each code block includes:
+
 - Language indicator
 - One-click copy button
 - Professional syntax highlighting
@@ -89,20 +90,20 @@ Each code block includes:
 
 ### ⌨️ Keyboard Shortcuts
 
-| Action | Mac | Windows |
-|--------|-----|---------|
-| New Document | `Cmd+N` | `Ctrl+N` |
-| Open File | `Cmd+O` | `Ctrl+O` |
-| Close Tab | `Cmd+W` | `Ctrl+W` |
-| Save | `Cmd+S` | `Ctrl+S` |
-| Save As | `Cmd+Shift+S` | `Ctrl+Shift+S` |
-| Toggle Edit/View | `Cmd+E` | `Ctrl+E` |
-| Toggle Sidebar | `Cmd+\` | `Ctrl+\` |
-| Zoom In | `Cmd++` | `Ctrl++` |
-| Zoom Out | `Cmd+-` | `Ctrl+-` |
-| Reset Zoom | `Cmd+0` | `Ctrl+0` |
-| Export as HTML | `Cmd+Shift+H` | `Ctrl+Shift+H` |
-| Export as PDF | `Cmd+Shift+P` | `Ctrl+Shift+P` |
+| Action           | Mac           | Windows        |
+| ---------------- | ------------- | -------------- |
+| New Document     | `Cmd+N`       | `Ctrl+N`       |
+| Open File        | `Cmd+O`       | `Ctrl+O`       |
+| Close Tab        | `Cmd+W`       | `Ctrl+W`       |
+| Save             | `Cmd+S`       | `Ctrl+S`       |
+| Save As          | `Cmd+Shift+S` | `Ctrl+Shift+S` |
+| Toggle Edit/View | `Cmd+E`       | `Ctrl+E`       |
+| Toggle Sidebar   | `Cmd+\`       | `Ctrl+\`       |
+| Zoom In          | `Cmd++`       | `Ctrl++`       |
+| Zoom Out         | `Cmd+-`       | `Ctrl+-`       |
+| Reset Zoom       | `Cmd+0`       | `Ctrl+0`       |
+| Export as HTML   | `Cmd+Shift+H` | `Ctrl+Shift+H` |
+| Export as PDF    | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 
 ### Standard Editing
 

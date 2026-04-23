@@ -317,7 +317,9 @@ class MockBackend {
       }
       case 'reattach_document': {
         const docId = args.docId as string;
-        this.state.detachedWindows = this.state.detachedWindows.filter((w) => w.documentId !== docId);
+        this.state.detachedWindows = this.state.detachedWindows.filter(
+          (w) => w.documentId !== docId,
+        );
         this.emitRegistry();
         return undefined as T;
       }
@@ -382,7 +384,9 @@ const mainWindow = new MockWindow('main', { width: 1200, height: 800 });
 
 if (typeof window !== 'undefined') {
   // Expose minimal hooks for tests to trigger backend/menu events in web mode
-  (window as unknown as { __MARKDOC_MOCK__?: { emit: typeof eventBus.emit; backend: MockBackend } }).__MARKDOC_MOCK__ = {
+  (
+    window as unknown as { __MARKDOC_MOCK__?: { emit: typeof eventBus.emit; backend: MockBackend } }
+  ).__MARKDOC_MOCK__ = {
     emit: eventBus.emit.bind(eventBus),
     backend,
   };

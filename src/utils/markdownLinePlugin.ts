@@ -28,7 +28,7 @@ export function markdownLinePlugin(md: MarkdownIt): void {
   function createLineInjector(ruleName: keyof typeof defaultRender) {
     const originalRule = defaultRender[ruleName];
 
-    return function(tokens: any[], idx: number, options: any, env: any, self: any) {
+    return function (tokens: any[], idx: number, options: any, env: any, self: any) {
       const token = tokens[idx];
 
       if (token.map && token.map.length >= 2) {

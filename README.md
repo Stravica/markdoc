@@ -58,9 +58,11 @@ A lightweight, cross-platform desktop application for viewing and editing Markdo
 ## Screenshots
 
 ### Viewer Mode
+
 Clean, centered layout for reading rendered Markdown.
 
 ### Editor Mode
+
 Split-pane with live preview for editing and writing.
 
 ## Installation
@@ -68,13 +70,16 @@ Split-pane with live preview for editing and writing.
 ### Direct Downloads (v0.1.4)
 
 #### macOS
+
 - **[Download .app Bundle](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_x86_64.app.zip)** (Intel/Apple Silicon Universal)
 - **[Download DMG Installer](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_0.1.4_x64_darwin.dmg)** (Intel x86_64)
 
 #### Windows
+
 - **[Download Installer](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_0.1.4_x64_en-US_windows.msi)** (64-bit MSI)
 
 #### Linux
+
 - **[Download .deb Package](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_0.1.4_amd64_linux.deb)** (Debian/Ubuntu)
 - Also available: AppImage from the [Releases](../../releases) page
 
@@ -83,12 +88,14 @@ Split-pane with live preview for editing and writing.
 #### macOS
 
 **Option 1 - App Bundle (Recommended for quick access):**
+
 1. Download the `.app.zip` file
 2. Extract the zip file
 3. Drag `MarkDoc.app` to your Applications folder
 4. Right-click and select "Open" the first time (to bypass Gatekeeper)
 
 **Option 2 - DMG Installer:**
+
 1. Download the `.dmg` file
 2. Open the DMG
 3. Drag MarkDoc to your Applications folder
@@ -102,11 +109,13 @@ Split-pane with live preview for editing and writing.
 #### Linux
 
 **For Debian/Ubuntu (using .deb):**
+
 ```bash
 sudo dpkg -i MarkDoc_0.1.4_amd64_linux.deb
 ```
 
 **For other distributions (using AppImage):**
+
 ```bash
 chmod +x MarkDoc_*.AppImage
 ./MarkDoc_*.AppImage
@@ -135,6 +144,7 @@ chmod +x MarkDoc_*.AppImage
 ### Menu Options
 
 **File Menu**
+
 - NEW - Create a new document
 - OPEN - Open an existing Markdown file
 - CLOSE - Close the current document
@@ -143,6 +153,7 @@ chmod +x MarkDoc_*.AppImage
 - RECENT FILES - Quick access to recently opened files
 
 **Edit Menu**
+
 - Standard editing commands (Undo, Redo, Cut, Copy, Paste, Select All)
 - EDIT MODE - Toggle between viewer and editor modes
 
@@ -185,6 +196,7 @@ npm run test:e2e:headed # headed/debug
 ### Build Output
 
 After building, you'll find the installers in:
+
 - **macOS**: `src-tauri/target/release/bundle/dmg/`
 - **Windows**: `src-tauri/target/release/bundle/msi/`
 - **Linux**: `src-tauri/target/release/bundle/appimage/`
@@ -219,6 +231,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Roadmap
 
 ### Recently Completed (v0.1.4)
+
 - [x] Export to PDF
 - [x] Multiple document tabs
 - [x] Custom CSS themes (5 built-in themes)
@@ -229,6 +242,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [x] Zoom controls
 
 ### Planned Features
+
 - [ ] Export to HTML
 - [ ] Syntax highlighting for code blocks in preview
 - [ ] Search within document
@@ -247,6 +261,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Support
 
 If you encounter any issues or have questions:
+
 - Open an [issue](../../issues)
 - Check existing [discussions](../../discussions)
 

@@ -11,6 +11,7 @@ By participating in this project, you agree to maintain a respectful and inclusi
 ### Reporting Bugs
 
 If you find a bug, please create an issue with:
+
 - A clear, descriptive title
 - Steps to reproduce the issue
 - Expected behavior vs actual behavior
@@ -21,6 +22,7 @@ If you find a bug, please create an issue with:
 ### Suggesting Features
 
 Feature suggestions are welcome! Please:
+
 - Check existing issues to avoid duplicates
 - Clearly describe the feature and its use case
 - Explain why this feature would be useful to most users
@@ -28,11 +30,13 @@ Feature suggestions are welcome! Please:
 ### Pull Requests
 
 1. **Fork the repository** and create your branch from `main`
+
    ```bash
    git checkout -b feature/my-new-feature
    ```
 
 2. **Set up your development environment**
+
    ```bash
    npm install
    npm run tauri dev
@@ -52,11 +56,13 @@ Feature suggestions are welcome! Please:
    - Test on your target platform (macOS/Windows/Linux)
 
 5. **Run the linter**
+
    ```bash
    npm run lint
    ```
 
 6. **Build the app**
+
    ```bash
    npm run tauri build
    ```
@@ -79,6 +85,7 @@ Feature suggestions are welcome! Please:
 ### Commit Messages
 
 Use clear, descriptive commit messages:
+
 ```
 feat: Add export to PDF functionality
 fix: Resolve dark mode code block styling
@@ -87,6 +94,7 @@ refactor: Simplify file state management
 ```
 
 Prefixes:
+
 - `feat:` - New features
 - `fix:` - Bug fixes
 - `docs:` - Documentation changes
@@ -121,6 +129,7 @@ src-tauri/
 ### Adding Dependencies
 
 Before adding new dependencies:
+
 1. Check if the functionality can be implemented without a new dependency
 2. Verify the package is actively maintained
 3. Check the package size (keep the bundle small)
@@ -131,6 +140,7 @@ Before adding new dependencies:
 ### Testing Checklist
 
 Before submitting a PR, verify:
+
 - [ ] App runs in dev mode: `npm run tauri dev`
 - [ ] App builds successfully: `npm run tauri build`
 - [ ] All menu items work correctly
@@ -148,18 +158,21 @@ Before submitting a PR, verify:
 Looking for where to start? Here are some areas that need help:
 
 ### High Priority
+
 - Export to HTML/PDF functionality
 - Syntax highlighting for code blocks in rendered view
 - Search within document
 - Comprehensive test coverage
 
 ### Medium Priority
+
 - Custom CSS themes
 - Word count and reading time statistics
 - Drag-and-drop file opening
 - Multiple document tabs
 
 ### Low Priority
+
 - Vim/Emacs keybindings
 - Plugin system for extensions
 - Custom keyboard shortcuts
@@ -168,6 +181,7 @@ Looking for where to start? Here are some areas that need help:
 ## Questions?
 
 If you have questions about contributing:
+
 - Check existing [issues](../../issues) and [discussions](../../discussions)
 - Open a new discussion for general questions
 - Create an issue for specific bugs or features

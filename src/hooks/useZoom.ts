@@ -41,18 +41,24 @@ export function useZoom(options: UseZoomOptions = {}): UseZoomReturn {
   /**
    * Clamp zoom level within bounds and round to 1 decimal place.
    */
-  const clampZoom = useCallback((zoom: number): number => {
-    return Math.round(Math.max(minZoom, Math.min(maxZoom, zoom)) * 10) / 10;
-  }, [minZoom, maxZoom]);
+  const clampZoom = useCallback(
+    (zoom: number): number => {
+      return Math.round(Math.max(minZoom, Math.min(maxZoom, zoom)) * 10) / 10;
+    },
+    [minZoom, maxZoom],
+  );
 
   /**
    * Set zoom level with clamping.
    */
-  const setZoomLevel = useCallback((zoom: number) => {
-    const clampedZoom = clampZoom(zoom);
-    setZoomLevelInternal(clampedZoom);
-    onZoomChange?.(clampedZoom);
-  }, [clampZoom, onZoomChange]);
+  const setZoomLevel = useCallback(
+    (zoom: number) => {
+      const clampedZoom = clampZoom(zoom);
+      setZoomLevelInternal(clampedZoom);
+      onZoomChange?.(clampedZoom);
+    },
+    [clampZoom, onZoomChange],
+  );
 
   /**
    * Zoom in by step amount.

@@ -5,12 +5,7 @@ interface ExportOverlayProps {
   onCancel: () => void;
 }
 
-export function ExportOverlay({
-  visible,
-  stage,
-  percent,
-  onCancel
-}: ExportOverlayProps) {
+export function ExportOverlay({ visible, stage, percent, onCancel }: ExportOverlayProps) {
   if (!visible) {
     return null;
   }
@@ -39,10 +34,7 @@ export function ExportOverlay({
         <div className="export-stage">{stage}</div>
 
         <div className="export-progress">
-          <div
-            className="export-progress-bar"
-            style={{ width: `${percent}%` }}
-          />
+          <div className="export-progress-bar" style={{ width: `${percent}%` }} />
         </div>
 
         <div className="export-percent">{percent}%</div>

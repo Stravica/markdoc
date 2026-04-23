@@ -24,44 +24,56 @@ test.describe('Markdown split-pane scroll sync', () => {
     await expect(viewerScroller).toBeVisible();
 
     // Scroll both panes to bottom and confirm we can reach the max
-    await editorScroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-    await viewerScroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await editorScroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await viewerScroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
 
-    await expect.poll(async () => {
-      return await page.evaluate(() => {
-        const editor = document.querySelector<HTMLElement>('.cm-scroller');
-        const viewer = document.querySelector<HTMLElement>('[data-testid=\"viewer-scroll\"]');
-        if (!editor || !viewer) return { editorAtEnd: false, viewerAtEnd: false };
+    await expect
+      .poll(async () => {
+        return await page.evaluate(() => {
+          const editor = document.querySelector<HTMLElement>('.cm-scroller');
+          const viewer = document.querySelector<HTMLElement>('[data-testid=\"viewer-scroll\"]');
+          if (!editor || !viewer) return { editorAtEnd: false, viewerAtEnd: false };
 
-        const nearEnd = (el: HTMLElement) => {
-          const max = el.scrollHeight - el.clientHeight;
-          return Math.abs(el.scrollTop - max) <= 2;
-        };
+          const nearEnd = (el: HTMLElement) => {
+            const max = el.scrollHeight - el.clientHeight;
+            return Math.abs(el.scrollTop - max) <= 2;
+          };
 
-        return {
-          editorAtEnd: nearEnd(editor),
-          viewerAtEnd: nearEnd(viewer),
-        };
-      });
-    }).toEqual({ editorAtEnd: true, viewerAtEnd: true });
+          return {
+            editorAtEnd: nearEnd(editor),
+            viewerAtEnd: nearEnd(viewer),
+          };
+        });
+      })
+      .toEqual({ editorAtEnd: true, viewerAtEnd: true });
 
     // Scroll back to the top and confirm both are synced
-    await editorScroller.evaluate((el) => { el.scrollTop = 0; });
-    await viewerScroller.evaluate((el) => { el.scrollTop = 0; });
+    await editorScroller.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await viewerScroller.evaluate((el) => {
+      el.scrollTop = 0;
+    });
 
-    await expect.poll(async () => {
-      return await page.evaluate(() => {
-        const editor = document.querySelector<HTMLElement>('.cm-scroller');
-        const viewer = document.querySelector<HTMLElement>('[data-testid=\"viewer-scroll\"]');
-        if (!editor || !viewer) return { editorTop: false, viewerTop: false };
+    await expect
+      .poll(async () => {
+        return await page.evaluate(() => {
+          const editor = document.querySelector<HTMLElement>('.cm-scroller');
+          const viewer = document.querySelector<HTMLElement>('[data-testid=\"viewer-scroll\"]');
+          if (!editor || !viewer) return { editorTop: false, viewerTop: false };
 
-        const nearTop = (el: HTMLElement) => el.scrollTop <= 2;
+          const nearTop = (el: HTMLElement) => el.scrollTop <= 2;
 
-        return {
-          editorTop: nearTop(editor),
-          viewerTop: nearTop(viewer),
-        };
-      });
-    }).toEqual({ editorTop: true, viewerTop: true });
+          return {
+            editorTop: nearTop(editor),
+            viewerTop: nearTop(viewer),
+          };
+        });
+      })
+      .toEqual({ editorTop: true, viewerTop: true });
   });
 });

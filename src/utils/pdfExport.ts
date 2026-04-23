@@ -44,7 +44,7 @@ export async function generatePdfHtml(
     sage: string;
     amber: string;
     slate: string;
-  }
+  },
 ): Promise<string> {
   // Render markdown to HTML
   const rendered = md.render(content || '');
@@ -52,29 +52,63 @@ export async function generatePdfHtml(
   // Sanitize HTML to prevent XSS
   const sanitized = DOMPurify.sanitize(rendered, {
     ALLOWED_TAGS: [
-      'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-      'p', 'br', 'hr',
-      'strong', 'em', 'b', 'i', 'u', 's', 'mark', 'code', 'pre',
-      'ul', 'ol', 'li',
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+      'h5',
+      'h6',
+      'p',
+      'br',
+      'hr',
+      'strong',
+      'em',
+      'b',
+      'i',
+      'u',
+      's',
+      'mark',
+      'code',
+      'pre',
+      'ul',
+      'ol',
+      'li',
       'a',
       'blockquote',
-      'table', 'thead', 'tbody', 'tr', 'th', 'td',
-      'div', 'span',
+      'table',
+      'thead',
+      'tbody',
+      'tr',
+      'th',
+      'td',
+      'div',
+      'span',
       'img',
     ],
     ALLOWED_ATTR: [
-      'href', 'title', 'target', 'rel',
-      'class', 'id',
-      'src', 'alt', 'width', 'height',
+      'href',
+      'title',
+      'target',
+      'rel',
+      'class',
+      'id',
+      'src',
+      'alt',
+      'width',
+      'height',
       'data-language',
     ],
-    ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+    ALLOWED_URI_REGEXP:
+      /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
   });
 
   // Get the theme-specific CSS
-  const themeSpecificCss = currentTheme === 'cobalt' ? themeCss.cobalt :
-                           currentTheme === 'sage' ? themeCss.sage :
-                           themeCss.default;
+  const themeSpecificCss =
+    currentTheme === 'cobalt'
+      ? themeCss.cobalt
+      : currentTheme === 'sage'
+        ? themeCss.sage
+        : themeCss.default;
 
   // Build the complete HTML document
   // No JavaScript needed - this is a static HTML document
@@ -260,7 +294,7 @@ export function extractRenderedHtml(
     default: string;
     cobalt: string;
     sage: string;
-  }
+  },
 ): string | null {
   if (!previewElement) {
     return null;
@@ -271,18 +305,21 @@ export function extractRenderedHtml(
 
   // Remove any interactive elements (copy buttons, tooltips, etc.)
   const copyButtons = contentClone.querySelectorAll('.code-copy-btn');
-  copyButtons.forEach(btn => btn.remove());
+  copyButtons.forEach((btn) => btn.remove());
 
   const tooltips = contentClone.querySelectorAll('.tooltip');
-  tooltips.forEach(tooltip => tooltip.remove());
+  tooltips.forEach((tooltip) => tooltip.remove());
 
   // Get the HTML content
   const renderedContent = contentClone.innerHTML;
 
   // Get the theme-specific CSS
-  const themeSpecificCss = currentTheme === 'cobalt' ? themeCss.cobalt :
-                           currentTheme === 'sage' ? themeCss.sage :
-                           themeCss.default;
+  const themeSpecificCss =
+    currentTheme === 'cobalt'
+      ? themeCss.cobalt
+      : currentTheme === 'sage'
+        ? themeCss.sage
+        : themeCss.default;
 
   // Build the complete HTML document
   const html = `<!DOCTYPE html>

@@ -15,8 +15,8 @@ These should open in the system browser:
 These should be blocked by the security handler:
 
 - [JavaScript XSS](javascript:alert('XSS Attack!'))
-- [Data URL](data:text/html,<script>alert('XSS')</script>)
-- [VBScript](vbscript:msgbox("XSS"))
+- [Data URL](<data:text/html,%3Cscript%3Ealert('XSS')%3C/script%3E>)
+- [VBScript](<vbscript:msgbox("XSS")>)
 - [File Protocol](file:///etc/passwd)
 
 ## Same-Page Anchors
@@ -39,8 +39,8 @@ These should be handled appropriately:
 These should be rejected:
 
 - [Empty](javascript:)
-- [Spaces]( javascript:alert('spaced') )
-- [Case Variation](JaVaScRiPt:alert('case'))
+- [Spaces](<javascript:alert('spaced')>)
+- [Case Variation](<JaVaScRiPt:alert('case')>)
 
 ## HTML Injection Tests
 

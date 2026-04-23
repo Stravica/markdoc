@@ -32,7 +32,7 @@ export async function openFileInMainWindow(
   filePath: string,
   content: string,
   fileModifiedTime: number,
-  activeDocument: Document | null
+  activeDocument: Document | null,
 ): Promise<OpenFileResult> {
   // Step 1: Check if file is already open
   // NOTE: We fetch the document list fresh on each call to ensure we see
@@ -40,13 +40,16 @@ export async function openFileInMainWindow(
   const currentDocs = await invoke<Document[]>('get_all_documents');
 
   console.log(`[fileOpening] Opening file: "${filePath}"`);
-  console.log(`[fileOpening] Current documents:`, currentDocs.map(d => ({
-    id: d.id,
-    file_path: d.file_path,
-    matches: d.file_path === filePath
-  })));
+  console.log(
+    `[fileOpening] Current documents:`,
+    currentDocs.map((d) => ({
+      id: d.id,
+      file_path: d.file_path,
+      matches: d.file_path === filePath,
+    })),
+  );
 
-  const existingDoc = currentDocs.find(doc => doc.file_path === filePath);
+  const existingDoc = currentDocs.find((doc) => doc.file_path === filePath);
 
   if (existingDoc) {
     // File already open - switch to it
@@ -62,7 +65,8 @@ export async function openFileInMainWindow(
   console.log(`[fileOpening] File not found in existing documents, will create new tab`);
 
   // Step 2: Check if active tab is uninitialized and can be reused
-  const isActiveTabUninitialised = activeDocument &&
+  const isActiveTabUninitialised =
+    activeDocument &&
     activeDocument.file_path === null &&
     activeDocument.content === '' &&
     !activeDocument.has_unsaved_changes;
@@ -122,7 +126,7 @@ export async function openFileInMainWindow(
  */
 export async function openFileByPath(
   filePath: string,
-  activeDocument: Document | null
+  activeDocument: Document | null,
 ): Promise<OpenFileResult> {
   const content = await readTextFile(filePath);
 

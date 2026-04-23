@@ -22,7 +22,7 @@ export function useWindowResize(
   editMode: boolean,
   storageKey: string,
   initialAutosize: boolean = true,
-  inheritAutosize: boolean = false
+  inheritAutosize: boolean = false,
 ) {
   const [windowPrefs, setWindowPrefs] = useState<WindowPreferences>({
     autosize: initialAutosize,
@@ -40,7 +40,11 @@ export function useWindowResize(
         const prefs = JSON.parse(stored);
         setWindowPrefs((prev) => ({
           // If inheritAutosize is true, keep the initial autosize value (don't load from localStorage)
-          autosize: inheritAutosize ? prev.autosize : (prefs.autosize !== undefined ? prefs.autosize : prev.autosize),
+          autosize: inheritAutosize
+            ? prev.autosize
+            : prefs.autosize !== undefined
+              ? prefs.autosize
+              : prev.autosize,
           autoScroll: prefs.autoScroll !== undefined ? prefs.autoScroll : prev.autoScroll,
           viewerSize: prefs.viewerSize || null,
           editorSize: prefs.editorSize || null,
@@ -96,7 +100,13 @@ export function useWindowResize(
         const savedSize = editMode ? windowPrefs.editorSize : windowPrefs.viewerSize;
         if (savedSize) {
           // Use saved width, and saved height (with fallback to current if reliable)
-          const height = savedSize.height || (isHeightReliable ? currentHeight : (editMode ? DEFAULT_EDITOR_SIZE.height : DEFAULT_VIEWER_SIZE.height));
+          const height =
+            savedSize.height ||
+            (isHeightReliable
+              ? currentHeight
+              : editMode
+                ? DEFAULT_EDITOR_SIZE.height
+                : DEFAULT_VIEWER_SIZE.height);
           await applyWindowSize({ width: savedSize.width, height });
         } else {
           // First time in this mode without autosize
@@ -109,7 +119,13 @@ export function useWindowResize(
     };
 
     void resizeWindow();
-  }, [editMode, windowPrefs.autosize, windowPrefs.editorSize, windowPrefs.viewerSize, applyWindowSize]);
+  }, [
+    editMode,
+    windowPrefs.autosize,
+    windowPrefs.editorSize,
+    windowPrefs.viewerSize,
+    applyWindowSize,
+  ]);
 
   // Track window resize events when autosize is off
   useEffect(() => {

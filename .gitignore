@@ -29,3 +29,8 @@ docs/ai/
 *.sw?
 
 .playwright-mcp/
+
+# Test output
+playwright-report/
+test-results/
+coverage/

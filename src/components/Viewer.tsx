@@ -83,7 +83,7 @@ md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
     xml: 'XML',
   };
 
-  const displayLang = languageNames[langName.toLowerCase()] || (langName || 'Text');
+  const displayLang = languageNames[langName.toLowerCase()] || langName || 'Text';
 
   return `
     <div class="code-block-wrapper" data-language="${langName}" data-source-line="${sourceLine}">
@@ -101,7 +101,20 @@ md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
   `;
 };
 
-export function Viewer({ content, theme, contentRef, scrollContainerRef, onScroll, getCapturePositionCallback, autoScrollEnabled, editorScrollToTop, onRenderedHtml, sidebarOpen = false, sidebarWidth = 240, onSidebarResize }: ViewerProps) {
+export function Viewer({
+  content,
+  theme,
+  contentRef,
+  scrollContainerRef,
+  onScroll,
+  getCapturePositionCallback,
+  autoScrollEnabled,
+  editorScrollToTop,
+  onRenderedHtml,
+  sidebarOpen = false,
+  sidebarWidth = 240,
+  onSidebarResize,
+}: ViewerProps) {
   const internalContentRef = useRef<HTMLDivElement>(null);
   const internalScrollContainerRef = useRef<HTMLDivElement>(null);
   const [tooltipState, setTooltipState] = useState<{
@@ -119,10 +132,12 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   const headings = useDocumentOutline(renderedHtml);
 
   // Only use sync scroll hook when getCapturePositionCallback is provided (standalone viewer mode)
-  const syncHook = getCapturePositionCallback ? useSyncScrollSimple(
-    () => null, // No editor view in standalone mode
-    content
-  ) : null;
+  const syncHook = getCapturePositionCallback
+    ? useSyncScrollSimple(
+        () => null, // No editor view in standalone mode
+        content,
+      )
+    : null;
 
   // Provide capture callback to parent if requested
   useEffect(() => {
@@ -132,59 +147,110 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   }, [getCapturePositionCallback, syncHook]);
 
   // Combine internal and external refs for content
-  const setContentRef = useCallback((node: HTMLDivElement | null) => {
-    internalContentRef.current = node;
-    if (contentRef) {
-      contentRef(node);
-    }
-    // Also set for standalone sync scroll hook if present
-    if (syncHook) {
-      syncHook.setContentRef(node);
-    }
-  }, [contentRef, syncHook]);
+  const setContentRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      internalContentRef.current = node;
+      if (contentRef) {
+        contentRef(node);
+      }
+      // Also set for standalone sync scroll hook if present
+      if (syncHook) {
+        syncHook.setContentRef(node);
+      }
+    },
+    [contentRef, syncHook],
+  );
 
   // Combine internal and external refs for scroll container
-  const setScrollContainerRef = useCallback((node: HTMLDivElement | null) => {
-    internalScrollContainerRef.current = node;
-    if (scrollContainerRef) {
-      scrollContainerRef(node);
-    }
-    // Also set for standalone sync scroll hook if present
-    if (syncHook) {
-      syncHook.setScrollContainerRef(node);
-    }
-  }, [scrollContainerRef, syncHook]);
+  const setScrollContainerRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      internalScrollContainerRef.current = node;
+      if (scrollContainerRef) {
+        scrollContainerRef(node);
+      }
+      // Also set for standalone sync scroll hook if present
+      if (syncHook) {
+        syncHook.setScrollContainerRef(node);
+      }
+    },
+    [scrollContainerRef, syncHook],
+  );
 
   // Render markdown and apply syntax highlighting
   useEffect(() => {
     if (internalContentRef.current) {
       const rendered = md.render(
-        content || '# Welcome to MarkDoc\n\nStart by opening a file or creating a new one.'
+        content || '# Welcome to MarkDoc\n\nStart by opening a file or creating a new one.',
       );
 
       // Sanitize HTML to prevent XSS attacks
       const sanitized = DOMPurify.sanitize(rendered, {
         ALLOWED_TAGS: [
-          'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-          'p', 'br', 'hr',
-          'strong', 'em', 'b', 'i', 'u', 's', 'mark', 'code', 'pre',
-          'ul', 'ol', 'li',
+          'h1',
+          'h2',
+          'h3',
+          'h4',
+          'h5',
+          'h6',
+          'p',
+          'br',
+          'hr',
+          'strong',
+          'em',
+          'b',
+          'i',
+          'u',
+          's',
+          'mark',
+          'code',
+          'pre',
+          'ul',
+          'ol',
+          'li',
           'a',
           'blockquote',
-          'table', 'thead', 'tbody', 'tr', 'th', 'td',
-          'div', 'span',
+          'table',
+          'thead',
+          'tbody',
+          'tr',
+          'th',
+          'td',
+          'div',
+          'span',
           'img',
-          'button', 'svg', 'path', 'rect', // For code copy buttons
+          'button',
+          'svg',
+          'path',
+          'rect', // For code copy buttons
         ],
         ALLOWED_ATTR: [
-          'href', 'title', 'target', 'rel',
-          'class', 'id',
-          'src', 'alt', 'width', 'height',
-          'data-language', 'data-code', 'data-source-line', 'aria-label',
-          'viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-liejoin',
-          'x', 'y', 'rx', 'd',
+          'href',
+          'title',
+          'target',
+          'rel',
+          'class',
+          'id',
+          'src',
+          'alt',
+          'width',
+          'height',
+          'data-language',
+          'data-code',
+          'data-source-line',
+          'aria-label',
+          'viewBox',
+          'fill',
+          'stroke',
+          'stroke-width',
+          'stroke-linecap',
+          'stroke-liejoin',
+          'x',
+          'y',
+          'rx',
+          'd',
         ],
-        ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+        ALLOWED_URI_REGEXP:
+          /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
       });
 
       internalContentRef.current.innerHTML = sanitized;
@@ -221,7 +287,9 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
       }
 
       // Apply Prism syntax highlighting to all code blocks
-      const codeBlocks = internalContentRef.current.querySelectorAll('pre code[class*="language-"]');
+      const codeBlocks = internalContentRef.current.querySelectorAll(
+        'pre code[class*="language-"]',
+      );
       codeBlocks.forEach((block) => {
         Prism.highlightElement(block as HTMLElement);
       });
@@ -302,7 +370,7 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
     if (internalScrollContainerRef.current) {
       internalScrollContainerRef.current.scrollTo({
         top: 0,
-        behavior: 'smooth'
+        behavior: 'smooth',
       });
     }
 
@@ -324,7 +392,7 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
 
       container.scrollTo({
         top: offset,
-        behavior: 'smooth'
+        behavior: 'smooth',
       });
 
       setActiveHeadingId(headingId);
@@ -332,30 +400,33 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   }, []);
 
   // Handle sidebar resize
-  const handleSidebarResizeStart = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsDraggingSidebar(true);
+  const handleSidebarResizeStart = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      setIsDraggingSidebar(true);
 
-    const startX = e.clientX;
-    const startWidth = sidebarWidth;
+      const startX = e.clientX;
+      const startWidth = sidebarWidth;
 
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      const deltaX = moveEvent.clientX - startX;
-      const newWidth = startWidth + deltaX;
-      if (onSidebarResize) {
-        onSidebarResize(newWidth);
-      }
-    };
+      const handleMouseMove = (moveEvent: MouseEvent) => {
+        const deltaX = moveEvent.clientX - startX;
+        const newWidth = startWidth + deltaX;
+        if (onSidebarResize) {
+          onSidebarResize(newWidth);
+        }
+      };
 
-    const handleMouseUp = () => {
-      setIsDraggingSidebar(false);
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
+      const handleMouseUp = () => {
+        setIsDraggingSidebar(false);
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
 
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-  }, [sidebarWidth, onSidebarResize]);
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    },
+    [sidebarWidth, onSidebarResize],
+  );
 
   // Track active heading with Intersection Observer
   useEffect(() => {
@@ -378,7 +449,7 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
         root: internalScrollContainerRef.current,
         rootMargin: '-20% 0px -70% 0px', // Trigger when heading is in top 30% of viewport
         threshold: 0,
-      }
+      },
     );
 
     // Observe all heading elements
@@ -397,14 +468,25 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   return (
     <div
       className={`viewer-with-sidebar theme-${theme}`}
-      style={{ display: 'flex', height: '100%', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}
+      style={{
+        display: 'flex',
+        height: '100%',
+        overflow: 'hidden',
+        userSelect: isDraggingSidebar ? 'none' : 'auto',
+      }}
       data-testid="viewer-screen"
     >
       {sidebarOpen && (
         <>
           <div
             className="sidebar-container"
-            style={{ width: `${sidebarWidth}px`, flexShrink: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+            style={{
+              width: `${sidebarWidth}px`,
+              flexShrink: 0,
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
           >
             <DocumentSidebar
               headings={headings}
@@ -458,7 +540,16 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
             aria-label="Scroll to top"
             title="Scroll to top"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <line x1="12" y1="19" x2="12" y2="5" />
               <polyline points="5 12 12 5 19 12" />
             </svg>

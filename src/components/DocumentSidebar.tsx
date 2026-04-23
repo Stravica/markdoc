@@ -15,15 +15,18 @@ export function DocumentSidebar({ headings, onNavigate, activeHeadingId }: Docum
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
 
   // Handle heading click
-  const handleClick = useCallback((headingId: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    onNavigate(headingId);
-  }, [onNavigate]);
+  const handleClick = useCallback(
+    (headingId: string, e: React.MouseEvent) => {
+      e.preventDefault();
+      onNavigate(headingId);
+    },
+    [onNavigate],
+  );
 
   // Toggle section collapse
   const toggleSection = useCallback((headingId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    setCollapsedSections(prev => {
+    setCollapsedSections((prev) => {
       const next = new Set(prev);
       if (next.has(headingId)) {
         next.delete(headingId);

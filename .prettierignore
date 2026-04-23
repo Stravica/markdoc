@@ -1,0 +1,28 @@
+dist/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/wix/
+node_modules/
+package-lock.json
+coverage/
+playwright-report/
+test-results/
+
+# Rust / Cargo
+src-tauri/Cargo.lock
+src-tauri/Cargo.toml
+*.rs
+
+# Binary and non-source files
+*.wxs
+*.xml
+*.ico
+*.icns
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.pdf
+*.woff
+*.woff2

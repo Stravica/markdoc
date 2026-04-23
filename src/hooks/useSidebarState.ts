@@ -46,17 +46,17 @@ export function useSidebarState() {
   }, [state]);
 
   const setIsOpen = (isOpen: boolean) => {
-    setState(prev => ({ ...prev, isOpen }));
+    setState((prev) => ({ ...prev, isOpen }));
   };
 
   const setWidth = (width: number) => {
     // Constrain width to min/max bounds
     const constrainedWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width));
-    setState(prev => ({ ...prev, width: constrainedWidth }));
+    setState((prev) => ({ ...prev, width: constrainedWidth }));
   };
 
   const toggleOpen = () => {
-    setState(prev => ({ ...prev, isOpen: !prev.isOpen }));
+    setState((prev) => ({ ...prev, isOpen: !prev.isOpen }));
   };
 
   return {

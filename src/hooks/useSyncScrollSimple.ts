@@ -31,7 +31,11 @@ const BOUNDARY_THRESHOLD = 50;
 /**
  * Check if scroll position is near top or bottom boundary
  */
-const isNearBoundary = (scrollTop: number, maxScroll: number, threshold: number): 'top' | 'bottom' | null => {
+const isNearBoundary = (
+  scrollTop: number,
+  maxScroll: number,
+  threshold: number,
+): 'top' | 'bottom' | null => {
   if (maxScroll <= 0) return null;
   if (scrollTop <= threshold) return 'top';
   if (scrollTop >= maxScroll - threshold) return 'bottom';
@@ -39,9 +43,9 @@ const isNearBoundary = (scrollTop: number, maxScroll: number, threshold: number)
 };
 
 export function useSyncScrollSimple(
-  getEditorView: () => EditorView | null,  // Changed to getter function
-  _content: string,  // Kept for API compatibility but not used in simplified version
-  options: UseSyncScrollOptions = {}
+  getEditorView: () => EditorView | null, // Changed to getter function
+  _content: string, // Kept for API compatibility but not used in simplified version
+  options: UseSyncScrollOptions = {},
 ): UseSyncScrollReturn {
   const { enabled: initialEnabled = true } = options;
 
@@ -108,122 +112,135 @@ export function useSyncScrollSimple(
    * Boundary checks happen on every event to ensure tight alignment at document edges,
    * while percentage-based sync is throttled to prevent feedback loops.
    */
-  const syncViewerFromEditor = useCallback((view: EditorView) => {
-    const currentScrollContainerRef = scrollContainerRefState.current;
+  const syncViewerFromEditor = useCallback(
+    (view: EditorView) => {
+      const currentScrollContainerRef = scrollContainerRefState.current;
 
-    if (!view || !enabled || !currentScrollContainerRef || scrollSourceRef.current === 'viewer') {
-      return;
-    }
+      if (!view || !enabled || !currentScrollContainerRef || scrollSourceRef.current === 'viewer') {
+        return;
+      }
 
-    const editorScrollTop = view.scrollDOM.scrollTop;
-    const editorMaxScroll = view.scrollDOM.scrollHeight - view.scrollDOM.clientHeight;
-    const viewerMaxScroll = currentScrollContainerRef.scrollHeight - currentScrollContainerRef.clientHeight;
+      const editorScrollTop = view.scrollDOM.scrollTop;
+      const editorMaxScroll = view.scrollDOM.scrollHeight - view.scrollDOM.clientHeight;
+      const viewerMaxScroll =
+        currentScrollContainerRef.scrollHeight - currentScrollContainerRef.clientHeight;
 
-    // Check if near boundary FIRST - boundary snaps should ALWAYS happen regardless of scroll lock
-    // This ensures tight alignment at document edges even during rapid scrolling
-    const boundary = isNearBoundary(editorScrollTop, editorMaxScroll, BOUNDARY_THRESHOLD);
+      // Check if near boundary FIRST - boundary snaps should ALWAYS happen regardless of scroll lock
+      // This ensures tight alignment at document edges even during rapid scrolling
+      const boundary = isNearBoundary(editorScrollTop, editorMaxScroll, BOUNDARY_THRESHOLD);
 
-    if (boundary === 'top') {
-      scrollSourceRef.current = 'editor';
-      currentScrollContainerRef.scrollTop = 0;
-      clearScrollLock();
-      return;
-    }
+      if (boundary === 'top') {
+        scrollSourceRef.current = 'editor';
+        currentScrollContainerRef.scrollTop = 0;
+        clearScrollLock();
+        return;
+      }
 
-    if (boundary === 'bottom') {
-      scrollSourceRef.current = 'editor';
-      currentScrollContainerRef.scrollTop = viewerMaxScroll;
-      clearScrollLock();
-      return;
-    }
+      if (boundary === 'bottom') {
+        scrollSourceRef.current = 'editor';
+        currentScrollContainerRef.scrollTop = viewerMaxScroll;
+        clearScrollLock();
+        return;
+      }
 
-    // For percentage-based sync (middle of document), use the lock to prevent feedback loops
-    if (isScrollingRef.current) return;
-    isScrollingRef.current = true;
+      // For percentage-based sync (middle of document), use the lock to prevent feedback loops
+      if (isScrollingRef.current) return;
+      isScrollingRef.current = true;
 
-    try {
-      scrollSourceRef.current = 'editor';
-      const editorPercent = getScrollPercentage(view.scrollDOM);
-      applyScrollPercentage(currentScrollContainerRef, editorPercent);
-      clearScrollLock();
-    } catch (error) {
-      console.error('Error syncing viewer scroll:', error);
-      isScrollingRef.current = false;
-    }
-  }, [enabled, getScrollPercentage, applyScrollPercentage, clearScrollLock]);
+      try {
+        scrollSourceRef.current = 'editor';
+        const editorPercent = getScrollPercentage(view.scrollDOM);
+        applyScrollPercentage(currentScrollContainerRef, editorPercent);
+        clearScrollLock();
+      } catch (error) {
+        console.error('Error syncing viewer scroll:', error);
+        isScrollingRef.current = false;
+      }
+    },
+    [enabled, getScrollPercentage, applyScrollPercentage, clearScrollLock],
+  );
 
   /**
    * Sync editor scroll based on viewer position (with boundary-aware snapping)
    * Boundary checks happen on every event to ensure tight alignment at document edges,
    * while percentage-based sync is throttled to prevent feedback loops.
    */
-  const syncEditorFromViewer = useCallback((event: React.UIEvent<HTMLDivElement>) => {
-    const editorView = getEditorView();  // Get current editor view
-    if (!enabled || !editorView || scrollSourceRef.current === 'editor') {
-      return;
-    }
+  const syncEditorFromViewer = useCallback(
+    (event: React.UIEvent<HTMLDivElement>) => {
+      const editorView = getEditorView(); // Get current editor view
+      if (!enabled || !editorView || scrollSourceRef.current === 'editor') {
+        return;
+      }
 
-    const container = event.currentTarget;
-    if (!container) return;
+      const container = event.currentTarget;
+      if (!container) return;
 
-    // Check if editor DOM is ready
-    const editorScrollHeight = editorView.scrollDOM.scrollHeight;
-    const editorClientHeight = editorView.scrollDOM.clientHeight;
-    if (editorScrollHeight <= editorClientHeight) {
-      // Editor not ready yet or no scrollable content
-      return;
-    }
+      // Check if editor DOM is ready
+      const editorScrollHeight = editorView.scrollDOM.scrollHeight;
+      const editorClientHeight = editorView.scrollDOM.clientHeight;
+      if (editorScrollHeight <= editorClientHeight) {
+        // Editor not ready yet or no scrollable content
+        return;
+      }
 
-    const viewerScrollTop = container.scrollTop;
-    const viewerMaxScroll = container.scrollHeight - container.clientHeight;
-    const editorMaxScroll = editorScrollHeight - editorClientHeight;
+      const viewerScrollTop = container.scrollTop;
+      const viewerMaxScroll = container.scrollHeight - container.clientHeight;
+      const editorMaxScroll = editorScrollHeight - editorClientHeight;
 
-    // Check if near boundary FIRST - boundary snaps should ALWAYS happen regardless of scroll lock
-    // This ensures tight alignment at document edges even during rapid scrolling
-    const boundary = isNearBoundary(viewerScrollTop, viewerMaxScroll, BOUNDARY_THRESHOLD);
+      // Check if near boundary FIRST - boundary snaps should ALWAYS happen regardless of scroll lock
+      // This ensures tight alignment at document edges even during rapid scrolling
+      const boundary = isNearBoundary(viewerScrollTop, viewerMaxScroll, BOUNDARY_THRESHOLD);
 
-    if (boundary === 'top') {
-      scrollSourceRef.current = 'viewer';
-      editorView.scrollDOM.scrollTop = 0;
-      clearScrollLock();
-      return;
-    }
+      if (boundary === 'top') {
+        scrollSourceRef.current = 'viewer';
+        editorView.scrollDOM.scrollTop = 0;
+        clearScrollLock();
+        return;
+      }
 
-    if (boundary === 'bottom') {
-      scrollSourceRef.current = 'viewer';
-      editorView.scrollDOM.scrollTop = editorMaxScroll;
-      clearScrollLock();
-      return;
-    }
+      if (boundary === 'bottom') {
+        scrollSourceRef.current = 'viewer';
+        editorView.scrollDOM.scrollTop = editorMaxScroll;
+        clearScrollLock();
+        return;
+      }
 
-    // For percentage-based sync (middle of document), use the lock to prevent feedback loops
-    if (isScrollingRef.current) return;
-    isScrollingRef.current = true;
+      // For percentage-based sync (middle of document), use the lock to prevent feedback loops
+      if (isScrollingRef.current) return;
+      isScrollingRef.current = true;
 
-    try {
-      scrollSourceRef.current = 'viewer';
-      const viewerPercent = getScrollPercentage(container);
-      applyScrollPercentage(editorView.scrollDOM, viewerPercent);
-      clearScrollLock();
-    } catch (error) {
-      console.error('Error syncing editor scroll:', error);
-      isScrollingRef.current = false;
-    }
-  }, [enabled, getEditorView, getScrollPercentage, applyScrollPercentage, clearScrollLock]);
+      try {
+        scrollSourceRef.current = 'viewer';
+        const viewerPercent = getScrollPercentage(container);
+        applyScrollPercentage(editorView.scrollDOM, viewerPercent);
+        clearScrollLock();
+      } catch (error) {
+        console.error('Error syncing editor scroll:', error);
+        isScrollingRef.current = false;
+      }
+    },
+    [enabled, getEditorView, getScrollPercentage, applyScrollPercentage, clearScrollLock],
+  );
 
   /**
    * Editor scroll handler
    */
-  const editorScrollHandler = useCallback((view: EditorView) => {
-    syncViewerFromEditor(view);
-  }, [syncViewerFromEditor]);
+  const editorScrollHandler = useCallback(
+    (view: EditorView) => {
+      syncViewerFromEditor(view);
+    },
+    [syncViewerFromEditor],
+  );
 
   /**
    * Viewer scroll handler
    */
-  const viewerScrollHandler = useCallback((event: React.UIEvent<HTMLDivElement>) => {
-    syncEditorFromViewer(event);
-  }, [syncEditorFromViewer]);
+  const viewerScrollHandler = useCallback(
+    (event: React.UIEvent<HTMLDivElement>) => {
+      syncEditorFromViewer(event);
+    },
+    [syncEditorFromViewer],
+  );
 
   /**
    * Capture current viewer scroll position as percentage
@@ -237,34 +254,37 @@ export function useSyncScrollSimple(
   /**
    * Apply initial scroll position when editor is mounted
    */
-  const applyInitialEditorPosition = useCallback((view: EditorView, scrollPercent: number) => {
-    if (!view) return;
+  const applyInitialEditorPosition = useCallback(
+    (view: EditorView, scrollPercent: number) => {
+      if (!view) return;
 
-    // Wait for editor to be ready with a simple retry mechanism
-    let attempts = 0;
-    const maxAttempts = 10;
+      // Wait for editor to be ready with a simple retry mechanism
+      let attempts = 0;
+      const maxAttempts = 10;
 
-    const tryApplyPosition = () => {
-      attempts++;
+      const tryApplyPosition = () => {
+        attempts++;
 
-      const editorScrollHeight = view.scrollDOM.scrollHeight;
-      const editorClientHeight = view.scrollDOM.clientHeight;
+        const editorScrollHeight = view.scrollDOM.scrollHeight;
+        const editorClientHeight = view.scrollDOM.clientHeight;
 
-      if (editorScrollHeight <= editorClientHeight && attempts < maxAttempts) {
-        // Editor not ready yet, retry
-        setTimeout(tryApplyPosition, 50);
-        return;
-      }
+        if (editorScrollHeight <= editorClientHeight && attempts < maxAttempts) {
+          // Editor not ready yet, retry
+          setTimeout(tryApplyPosition, 50);
+          return;
+        }
 
-      if (editorScrollHeight > editorClientHeight) {
-        // Apply the scroll percentage
-        applyScrollPercentage(view.scrollDOM, scrollPercent);
-      }
-    };
+        if (editorScrollHeight > editorClientHeight) {
+          // Apply the scroll percentage
+          applyScrollPercentage(view.scrollDOM, scrollPercent);
+        }
+      };
 
-    // Start after a frame to ensure DOM is ready
-    requestAnimationFrame(tryApplyPosition);
-  }, [applyScrollPercentage]);
+      // Start after a frame to ensure DOM is ready
+      requestAnimationFrame(tryApplyPosition);
+    },
+    [applyScrollPercentage],
+  );
 
   /**
    * Cleanup on unmount

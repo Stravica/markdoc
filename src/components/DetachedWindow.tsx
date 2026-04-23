@@ -1,5 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getCurrentWindow, listen, type UnlistenFn, invoke, writeTextFile, save, ask } from '../platform';
+import {
+  getCurrentWindow,
+  listen,
+  type UnlistenFn,
+  invoke,
+  writeTextFile,
+  save,
+  ask,
+} from '../platform';
 import { Viewer } from './Viewer';
 import { Editor } from './Editor';
 import { Footer } from './Footer';
@@ -33,7 +41,7 @@ export default function DetachedWindow() {
     editMode,
     DETACHED_WINDOW_PREFS_KEY,
     initialAutosize,
-    true  // inheritAutosize
+    true, // inheritAutosize
   );
 
   // Load document on mount
@@ -49,7 +57,7 @@ export default function DetachedWindow() {
 
         // Update window title
         const fileName = doc.file_path
-          ? (doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled')
+          ? doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled'
           : 'Untitled';
         await getCurrentWindow().setTitle(fileName);
       } catch (error) {
@@ -76,7 +84,9 @@ export default function DetachedWindow() {
 
           // Update window title if file path changed
           const fileName = payload.document.file_path
-            ? (payload.document.file_path.split('/').pop() || payload.document.file_path.split('\\').pop() || 'Untitled')
+            ? payload.document.file_path.split('/').pop() ||
+              payload.document.file_path.split('\\').pop() ||
+              'Untitled'
             : 'Untitled';
           void getCurrentWindow().setTitle(fileName);
         }
@@ -85,7 +95,9 @@ export default function DetachedWindow() {
     };
 
     let unlisten: UnlistenFn | null = null;
-    setupListener().then(fn => { unlisten = fn; });
+    setupListener().then((fn) => {
+      unlisten = fn;
+    });
 
     return () => {
       if (unlisten) {
@@ -110,13 +122,10 @@ export default function DetachedWindow() {
 
         if (hasUnsavedChanges) {
           // Show confirmation dialog
-          const shouldClose = await ask(
-            'This document has unsaved changes. Close anyway?',
-            {
-              title: 'Unsaved Changes',
-              kind: 'warning',
-            }
-          );
+          const shouldClose = await ask('This document has unsaved changes. Close anyway?', {
+            title: 'Unsaved Changes',
+            kind: 'warning',
+          });
 
           // If user confirms, manually destroy the window
           if (shouldClose) {
@@ -134,7 +143,9 @@ export default function DetachedWindow() {
     };
 
     let unlisten: (() => void) | null = null;
-    setupCloseHandler().then(fn => { unlisten = fn; });
+    setupCloseHandler().then((fn) => {
+      unlisten = fn;
+    });
 
     return () => {
       if (unlisten) {
@@ -156,7 +167,7 @@ export default function DetachedWindow() {
       await writeTextFile(document.file_path, document.content);
       await invoke('mark_document_saved', {
         docId: docId,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       });
 
       // Clear optimistic dirty state
@@ -186,11 +197,11 @@ export default function DetachedWindow() {
         // Update document with new file path and mark as saved
         await invoke('update_document_file_path', {
           docId: docId,
-          filePath: selected
+          filePath: selected,
         });
         await invoke('mark_document_saved', {
           docId: docId,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         });
 
         // Clear optimistic dirty state
@@ -202,25 +213,28 @@ export default function DetachedWindow() {
   }, [document, docId]);
 
   // Handle content change
-  const handleContentChange = useCallback(async (newContent: string) => {
-    if (!docId) return;
+  const handleContentChange = useCallback(
+    async (newContent: string) => {
+      if (!docId) return;
 
-    // Optimistically mark as dirty immediately
-    setOptimisticDirty(true);
+      // Optimistically mark as dirty immediately
+      setOptimisticDirty(true);
 
-    try {
-      await invoke('update_document_content', {
-        docId: docId,
-        content: newContent,
-      });
-    } catch (error) {
-      console.error('Error updating document content:', error);
-    }
-  }, [docId]);
+      try {
+        await invoke('update_document_content', {
+          docId: docId,
+          content: newContent,
+        });
+      } catch (error) {
+        console.error('Error updating document content:', error);
+      }
+    },
+    [docId],
+  );
 
   // Handle toggle mode
   const handleToggleMode = useCallback(() => {
-    setEditMode(prev => !prev);
+    setEditMode((prev) => !prev);
   }, []);
 
   // Handle re-attach to main window
@@ -236,7 +250,7 @@ export default function DetachedWindow() {
         {
           title: 'Unsaved Changes',
           kind: 'warning',
-        }
+        },
       );
 
       if (!shouldReattach) {
@@ -265,7 +279,10 @@ export default function DetachedWindow() {
   const saveDisabled = !hasUnsavedChanges;
 
   return (
-    <div className="h-screen w-screen overflow-hidden" style={{ display: 'flex', flexDirection: 'column' }}>
+    <div
+      className="h-screen w-screen overflow-hidden"
+      style={{ display: 'flex', flexDirection: 'column' }}
+    >
       {/* Toolbar for detached window - matches PerTabToolbar style */}
       <div className="tab-toolbar">
         <div className="toolbar-left">
@@ -276,7 +293,14 @@ export default function DetachedWindow() {
                 onClick={handleReattach}
                 aria-label="Merge back to main window"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
                 </svg>
               </button>
@@ -289,7 +313,14 @@ export default function DetachedWindow() {
                 disabled={saveDisabled}
                 aria-label="Save file"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
                   <polyline points="17 21 17 13 7 13 7 21" />
                   <polyline points="7 3 7 8 15 8" />
@@ -297,12 +328,15 @@ export default function DetachedWindow() {
               </button>
             </Tooltip>
             <Tooltip content="Save As (Cmd+Shift+S)">
-              <button
-                className="toolbar-button"
-                onClick={handleSaveAs}
-                aria-label="Save file as"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <button className="toolbar-button" onClick={handleSaveAs} aria-label="Save file as">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
                   <polyline points="17 21 17 13 7 13 7 21" />
                   <polyline points="7 3 7 8 15 8" />
@@ -332,7 +366,14 @@ export default function DetachedWindow() {
                 onClick={handleToggleAutosize}
                 aria-label="Toggle auto-resize"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
                 </svg>
               </button>
@@ -344,12 +385,26 @@ export default function DetachedWindow() {
                 aria-label={editMode ? 'Switch to View Mode' : 'Switch to Edit Mode'}
               >
                 {editMode ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                     <circle cx="12" cy="12" r="3" />
                   </svg>
                 ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                     <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                   </svg>

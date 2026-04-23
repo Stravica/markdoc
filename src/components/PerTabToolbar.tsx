@@ -77,7 +77,14 @@ export function PerTabToolbar({
               aria-label="Save file"
               data-testid="save-button"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
                 <polyline points="17 21 17 13 7 13 7 21" />
                 <polyline points="7 3 7 8 15 8" />
@@ -91,7 +98,14 @@ export function PerTabToolbar({
               aria-label="Save file as"
               data-testid="save-as-button"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
                 <polyline points="17 21 17 13 7 13 7 21" />
                 <polyline points="7 3 7 8 15 8" />
@@ -114,7 +128,9 @@ export function PerTabToolbar({
               aria-label="Export"
               data-testid="export-select"
             >
-              <option value="" disabled>Export</option>
+              <option value="" disabled>
+                Export
+              </option>
               <option value="html">HTML</option>
               <option value="pdf">PDF</option>
             </select>
@@ -142,7 +158,14 @@ export function PerTabToolbar({
               aria-label="Zoom out"
               data-testid="zoom-out-button"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="11" cy="11" r="8" />
                 <path d="M8 11h6" />
                 <path d="M21 21l-4.35-4.35" />
@@ -167,7 +190,14 @@ export function PerTabToolbar({
               aria-label="Zoom in"
               data-testid="zoom-in-button"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="11" cy="11" r="8" />
                 <path d="M8 11h6" />
                 <path d="M11 8v6" />
@@ -185,7 +215,14 @@ export function PerTabToolbar({
               aria-label="Toggle auto-resize"
               data-testid="toggle-autosize"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
               </svg>
             </button>
@@ -198,7 +235,14 @@ export function PerTabToolbar({
                 aria-label="Toggle auto-scroll"
                 data-testid="toggle-autoscroll"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M12 2v20M5 12l7-7 7 7" />
                 </svg>
               </button>
@@ -212,26 +256,51 @@ export function PerTabToolbar({
               data-testid="toggle-mode-button"
             >
               {editMode ? (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                   <circle cx="12" cy="12" r="3" />
                 </svg>
               ) : (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                 </svg>
               )}
             </button>
           </Tooltip>
-          <Tooltip content={sidebarOpen ? 'Hide Content Sidebar (Cmd+\\)' : 'Show Content Sidebar (Cmd+\\)'}>
+          <Tooltip
+            content={
+              sidebarOpen ? 'Hide Content Sidebar (Cmd+\\)' : 'Show Content Sidebar (Cmd+\\)'
+            }
+          >
             <button
               className={`toolbar-button ${sidebarOpen ? 'toolbar-button-active' : ''}`}
               onClick={onToggleSidebar}
               aria-label={sidebarOpen ? 'Hide content sidebar' : 'Show content sidebar'}
               data-testid="toggle-sidebar-button"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
                 <line x1="9" y1="3" x2="9" y2="21" />
               </svg>
@@ -239,7 +308,12 @@ export function PerTabToolbar({
           </Tooltip>
           <div className="toolbar-separator" />
           <Tooltip content="Theme">
-            <select className="theme-select" value={theme} onChange={handleThemeChange} data-testid="theme-select">
+            <select
+              className="theme-select"
+              value={theme}
+              onChange={handleThemeChange}
+              data-testid="theme-select"
+            >
               <option value="default">Default</option>
               <option value="cobalt">Cobalt</option>
               <option value="sage">Sage</option>

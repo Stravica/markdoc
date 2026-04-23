@@ -1,11 +1,28 @@
 import { useEffect, useRef, useMemo, useState, useCallback } from 'react';
-import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, highlightActiveLine, placeholder, rectangularSelection, crosshairCursor, dropCursor } from '@codemirror/view';
+import {
+  EditorView,
+  keymap,
+  lineNumbers,
+  highlightActiveLineGutter,
+  highlightSpecialChars,
+  drawSelection,
+  highlightActiveLine,
+  placeholder,
+  rectangularSelection,
+  crosshairCursor,
+  dropCursor,
+} from '@codemirror/view';
 import { EditorState, Compartment } from '@codemirror/state';
 import { markdown } from '@codemirror/lang-markdown';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
-import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import {
+  autocompletion,
+  completionKeymap,
+  closeBrackets,
+  closeBracketsKeymap,
+} from '@codemirror/autocomplete';
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language';
 import { Viewer } from './Viewer';
 import { DocumentSidebar } from './DocumentSidebar';
@@ -27,7 +44,19 @@ interface EditorProps {
   onSidebarResize: (width: number) => void;
 }
 
-export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: externalZoomLevel, onZoomChange, initialScrollPosition, autoScrollEnabled = true, sidebarOpen, sidebarWidth, onSidebarResize }: EditorProps) {
+export function Editor({
+  content,
+  onChange,
+  theme,
+  markdownTheme,
+  zoomLevel: externalZoomLevel,
+  onZoomChange,
+  initialScrollPosition,
+  autoScrollEnabled = true,
+  sidebarOpen,
+  sidebarWidth,
+  onSidebarResize,
+}: EditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const updatingContentRef = useRef(false);
@@ -65,11 +94,11 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
     viewerScrollHandler,
     setContentRef,
     setScrollContainerRef,
-    applyInitialEditorPosition
+    applyInitialEditorPosition,
   } = useSyncScrollSimple(
-    () => viewRef.current,  // Pass getter function instead of value
+    () => viewRef.current, // Pass getter function instead of value
     content,
-    { enabled: autoScrollEnabled }
+    { enabled: autoScrollEnabled },
   );
 
   // Store scroll handler in ref to avoid recreating extensions
@@ -82,48 +111,51 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
   const isInitializingRef = useRef(true);
 
   // Build extensions array (memoized to avoid recreating on every render)
-  const baseExtensions = useMemo(() => [
-    lineNumbers(),
-    highlightActiveLineGutter(),
-    highlightSpecialChars(),
-    history(),
-    drawSelection(),
-    highlightActiveLine(),
-    bracketMatching(),
-    closeBrackets(),
-    indentOnInput(),
-    autocompletion(),
-    highlightSelectionMatches(),
-    rectangularSelection(),
-    crosshairCursor(),
-    dropCursor(),
-    indentUnit.of('  '), // 2 spaces for indentation
-    placeholder('Start typing your markdown...'),
-    keymap.of([
-      ...closeBracketsKeymap,
-      ...defaultKeymap,
-      ...historyKeymap,
-      ...searchKeymap,
-      ...completionKeymap,
-      indentWithTab,
-    ]),
-    markdown(),
-    EditorView.lineWrapping,
-    EditorView.updateListener.of((update) => {
-      // Handle content changes
-      if (update.docChanged && !updatingContentRef.current) {
-        const newContent = update.state.doc.toString();
-        setLocalContent(newContent);
-        onChangeRef.current(newContent);
-      }
+  const baseExtensions = useMemo(
+    () => [
+      lineNumbers(),
+      highlightActiveLineGutter(),
+      highlightSpecialChars(),
+      history(),
+      drawSelection(),
+      highlightActiveLine(),
+      bracketMatching(),
+      closeBrackets(),
+      indentOnInput(),
+      autocompletion(),
+      highlightSelectionMatches(),
+      rectangularSelection(),
+      crosshairCursor(),
+      dropCursor(),
+      indentUnit.of('  '), // 2 spaces for indentation
+      placeholder('Start typing your markdown...'),
+      keymap.of([
+        ...closeBracketsKeymap,
+        ...defaultKeymap,
+        ...historyKeymap,
+        ...searchKeymap,
+        ...completionKeymap,
+        indentWithTab,
+      ]),
+      markdown(),
+      EditorView.lineWrapping,
+      EditorView.updateListener.of((update) => {
+        // Handle content changes
+        if (update.docChanged && !updatingContentRef.current) {
+          const newContent = update.state.doc.toString();
+          setLocalContent(newContent);
+          onChangeRef.current(newContent);
+        }
 
-      // Handle scroll changes for synchronization (skip during initialization)
-      if (!isInitializingRef.current && (update.geometryChanged || update.viewportChanged)) {
-        scrollHandlerRef.current(update.view);
-      }
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], []);
+        // Handle scroll changes for synchronization (skip during initialization)
+        if (!isInitializingRef.current && (update.geometryChanged || update.viewportChanged)) {
+          scrollHandlerRef.current(update.view);
+        }
+      }),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    ],
+    [],
+  );
 
   // Create zoom extension theme
   const createZoomExtension = useCallback((zoom: number) => {
@@ -189,7 +221,15 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
         viewRef.current = null;
       }
     };
-  }, [baseExtensions, themeCompartment, zoomCompartment, zoomLevel, createZoomExtension, initialScrollPosition, applyInitialEditorPosition]);
+  }, [
+    baseExtensions,
+    themeCompartment,
+    zoomCompartment,
+    zoomLevel,
+    createZoomExtension,
+    initialScrollPosition,
+    applyInitialEditorPosition,
+  ]);
 
   // Update zoom dynamically without losing state
   useEffect(() => {
@@ -257,17 +297,20 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
     setIsDragging(true);
   }, []);
 
-  const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!isDragging || !splitPaneRef.current) return;
+  const handleMouseMove = useCallback(
+    (e: MouseEvent) => {
+      if (!isDragging || !splitPaneRef.current) return;
 
-    const container = splitPaneRef.current;
-    const containerRect = container.getBoundingClientRect();
-    const newPosition = ((e.clientX - containerRect.left) / containerRect.width) * 100;
+      const container = splitPaneRef.current;
+      const containerRect = container.getBoundingClientRect();
+      const newPosition = ((e.clientX - containerRect.left) / containerRect.width) * 100;
 
-    // Constrain between 20% and 80%
-    const clampedPosition = Math.min(Math.max(newPosition, 20), 80);
-    setSplitPosition(clampedPosition);
-  }, [isDragging]);
+      // Constrain between 20% and 80%
+      const clampedPosition = Math.min(Math.max(newPosition, 20), 80);
+      setSplitPosition(clampedPosition);
+    },
+    [isDragging],
+  );
 
   const handleMouseUp = useCallback(() => {
     setIsDragging(false);
@@ -295,34 +338,37 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
     if (viewRef.current) {
       viewRef.current.scrollDOM.scrollTo({
         top: 0,
-        behavior: 'smooth'
+        behavior: 'smooth',
       });
     }
   }, []);
 
   // Sidebar resize handlers
-  const handleSidebarResizeStart = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsDraggingSidebar(true);
+  const handleSidebarResizeStart = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      setIsDraggingSidebar(true);
 
-    const startX = e.clientX;
-    const startWidth = sidebarWidth;
+      const startX = e.clientX;
+      const startWidth = sidebarWidth;
 
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      const deltaX = moveEvent.clientX - startX;
-      const newWidth = startWidth + deltaX;
-      onSidebarResize(newWidth);
-    };
+      const handleMouseMove = (moveEvent: MouseEvent) => {
+        const deltaX = moveEvent.clientX - startX;
+        const newWidth = startWidth + deltaX;
+        onSidebarResize(newWidth);
+      };
 
-    const handleMouseUp = () => {
-      setIsDraggingSidebar(false);
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
+      const handleMouseUp = () => {
+        setIsDraggingSidebar(false);
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
 
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-  }, [sidebarWidth, onSidebarResize]);
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    },
+    [sidebarWidth, onSidebarResize],
+  );
 
   // Sidebar navigation handler
   const handleSidebarNavigate = useCallback((headingId: string) => {
@@ -343,14 +389,25 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
   return (
     <div
       className="editor-with-sidebar"
-      style={{ display: 'flex', height: '100%', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}
+      style={{
+        display: 'flex',
+        height: '100%',
+        overflow: 'hidden',
+        userSelect: isDraggingSidebar ? 'none' : 'auto',
+      }}
       data-testid="editor-screen"
     >
       {sidebarOpen && (
         <>
           <div
             className="sidebar-container"
-            style={{ width: `${sidebarWidth}px`, flexShrink: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+            style={{
+              width: `${sidebarWidth}px`,
+              flexShrink: 0,
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
           >
             <DocumentSidebar
               headings={headings}
@@ -370,13 +427,19 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
           />
         </>
       )}
-      <div ref={splitPaneRef} className="split-pane" style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+      <div
+        ref={splitPaneRef}
+        className="split-pane"
+        style={{ flex: 1, display: 'flex', overflow: 'hidden' }}
+      >
         <div
           className="editor-pane"
-          style={{
-            width: `${splitPosition}%`,
-            '--editor-zoom': zoomLevel,
-          } as React.CSSProperties}
+          style={
+            {
+              width: `${splitPosition}%`,
+              '--editor-zoom': zoomLevel,
+            } as React.CSSProperties
+          }
           data-testid="editor-pane"
         >
           <div ref={editorRef} className="h-full" />
@@ -389,10 +452,12 @@ export function Editor({ content, onChange, theme, markdownTheme, zoomLevel: ext
         <div
           ref={previewPaneRef}
           className="preview-pane"
-          style={{
-            width: `${100 - splitPosition}%`,
-            '--viewer-zoom': zoomLevel,
-          } as React.CSSProperties}
+          style={
+            {
+              width: `${100 - splitPosition}%`,
+              '--viewer-zoom': zoomLevel,
+            } as React.CSSProperties
+          }
           data-testid="preview-pane"
         >
           <Viewer

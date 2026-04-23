@@ -87,73 +87,104 @@ const OpenTabsDropdown: React.FC<OpenTabsDropdownProps> = ({ tabs, onTabClick })
           aria-expanded={isOpen}
           data-testid="open-tabs-button"
         >
-          <svg width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+          <svg
+            width="10"
+            height="6"
+            viewBox="0 0 10 6"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M1 1L5 5L9 1"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </button>
       </Tooltip>
 
-      {isOpen && createPortal(
-        <div
-          ref={dropdownRef}
-          className="open-tabs-popup"
-          style={{
-            position: 'fixed',
-            top: `${dropdownPosition.top}px`,
-            right: `${dropdownPosition.right}px`,
-          }}
-          data-testid="open-tabs-dropdown"
-        >
-          <div className="dropdown-title">Open Tabs</div>
-          {tabs.length === 0 ? (
-            <div className="open-tabs-empty">No open tabs</div>
-          ) : (
-            <div className="open-tabs-list">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  className={`open-tab-item ${tab.isActive ? 'open-tab-item-active' : ''}`}
-                  onClick={() => handleTabClick(tab.id)}
-                  title={tab.path}
-                  data-testid="open-tabs-item"
-                >
-                  <svg
-                    className="open-tab-icon"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
+      {isOpen &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            className="open-tabs-popup"
+            style={{
+              position: 'fixed',
+              top: `${dropdownPosition.top}px`,
+              right: `${dropdownPosition.right}px`,
+            }}
+            data-testid="open-tabs-dropdown"
+          >
+            <div className="dropdown-title">Open Tabs</div>
+            {tabs.length === 0 ? (
+              <div className="open-tabs-empty">No open tabs</div>
+            ) : (
+              <div className="open-tabs-list">
+                {tabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    className={`open-tab-item ${tab.isActive ? 'open-tab-item-active' : ''}`}
+                    onClick={() => handleTabClick(tab.id)}
+                    title={tab.path}
+                    data-testid="open-tabs-item"
                   >
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    <path d="M14 2v6h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                  <div className="open-tab-info">
-                    <div className="open-tab-name">
-                      {tab.isDirty && <span className="open-tab-dirty">• </span>}
-                      {getFileName(tab.path)}
-                    </div>
-                    <div className="open-tab-path">{getDirectoryPath(tab.path)}</div>
-                  </div>
-                  {tab.isActive && (
                     <svg
-                      className="open-tab-active-indicator"
-                      width="12"
-                      height="12"
+                      className="open-tab-icon"
+                      width="14"
+                      height="14"
                       viewBox="0 0 24 24"
                       fill="none"
                       xmlns="http://www.w3.org/2000/svg"
                     >
-                      <path d="M20 6L9 17l-5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path
+                        d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M14 2v6h6"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
                     </svg>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>,
-        document.body
-      )}
+                    <div className="open-tab-info">
+                      <div className="open-tab-name">
+                        {tab.isDirty && <span className="open-tab-dirty">• </span>}
+                        {getFileName(tab.path)}
+                      </div>
+                      <div className="open-tab-path">{getDirectoryPath(tab.path)}</div>
+                    </div>
+                    {tab.isActive && (
+                      <svg
+                        className="open-tab-active-indicator"
+                        width="12"
+                        height="12"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          d="M20 6L9 17l-5-5"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };

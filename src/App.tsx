@@ -1,5 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { open, save, ask, writeTextFile, getCurrentWindow, listen, type UnlistenFn, invoke } from './platform';
+import {
+  open,
+  save,
+  ask,
+  writeTextFile,
+  getCurrentWindow,
+  listen,
+  type UnlistenFn,
+  invoke,
+} from './platform';
 import { Viewer } from './components/Viewer';
 import { Editor } from './components/Editor';
 import { PerTabToolbar } from './components/PerTabToolbar';
@@ -10,7 +19,14 @@ import { useTheme } from './hooks/useTheme';
 import { useMarkdownTheme } from './hooks/useMarkdownTheme';
 import { useWindowResize } from './hooks/useWindowResize';
 import { useSidebarState } from './hooks/useSidebarState';
-import { Document, DocumentId, TabInfo, RegistryState, DocumentUpdate, SessionState } from './types';
+import {
+  Document,
+  DocumentId,
+  TabInfo,
+  RegistryState,
+  DocumentUpdate,
+  SessionState,
+} from './types';
 import { createDetachedWindow } from './utils/windowManager';
 import { sanitizeFilename } from './utils/fileUtils';
 import { generatePdfHtml } from './utils/pdfExport';
@@ -25,7 +41,11 @@ const WELCOME_SHOWN_KEY = 'markdoc-welcome-shown';
 const SESSION_STATE_KEY = 'markdoc-session-state';
 
 // Session state utility functions
-function saveSessionState(openFilePaths: string[], activeFilePath: string | null, editModes: Record<string, boolean>): void {
+function saveSessionState(
+  openFilePaths: string[],
+  activeFilePath: string | null,
+  editModes: Record<string, boolean>,
+): void {
   try {
     const sessionState: SessionState = {
       openFilePaths,
@@ -112,7 +132,7 @@ function App() {
   });
 
   // Get active document
-  const activeDocument = documents.find(doc => doc.id === activeDocumentId) || null;
+  const activeDocument = documents.find((doc) => doc.id === activeDocumentId) || null;
   const isDocumentOpen = activeDocument !== null;
 
   // Get edit mode for active document (default to false)
@@ -122,14 +142,19 @@ function App() {
   const zoomLevel = activeDocumentId ? (zoomLevels[activeDocumentId] ?? 1.0) : 1.0;
 
   // Compute dirty state (checking both backend state and optimistic state)
-  const hasUnsavedChanges = activeDocument?.has_unsaved_changes ||
-                            (activeDocumentId && optimisticDirty.has(activeDocumentId)) || false;
+  const hasUnsavedChanges =
+    activeDocument?.has_unsaved_changes ||
+    (activeDocumentId && optimisticDirty.has(activeDocumentId)) ||
+    false;
 
   // Use the window resize hook
-  const { windowPrefs, handleToggleAutosize, handleToggleAutoScroll } = useWindowResize(editMode, WINDOW_PREFS_KEY);
+  const { windowPrefs, handleToggleAutosize, handleToggleAutoScroll } = useWindowResize(
+    editMode,
+    WINDOW_PREFS_KEY,
+  );
 
   // Convert documents to TabInfo for TabBar
-  const tabs: TabInfo[] = documents.map(doc => {
+  const tabs: TabInfo[] = documents.map((doc) => {
     let title = 'Untitled';
     if (doc.file_path) {
       title = doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled';
@@ -167,7 +192,11 @@ function App() {
         let sessionRestored = false;
 
         if (savedSession && savedSession.openFilePaths.length > 0) {
-          console.log('[Session] Attempting to restore', savedSession.openFilePaths.length, 'files');
+          console.log(
+            '[Session] Attempting to restore',
+            savedSession.openFilePaths.length,
+            'files',
+          );
           // Restore files from session using centralized utility (ensures no duplicates)
           try {
             const restoredDocIds: string[] = [];
@@ -209,7 +238,10 @@ function App() {
 
                 console.log(`[Session] Successfully restored: ${filePath}`);
               } catch (error) {
-                console.warn(`[Session] Skipping file ${filePath} (may have been deleted or moved):`, error);
+                console.warn(
+                  `[Session] Skipping file ${filePath} (may have been deleted or moved):`,
+                  error,
+                );
               }
             }
 
@@ -221,7 +253,7 @@ function App() {
               // Try to find and activate the previously active file
               if (savedSession.activeFilePath) {
                 const docs = await invoke<Document[]>('get_all_documents');
-                const activeDoc = docs.find(d => d.file_path === savedSession.activeFilePath);
+                const activeDoc = docs.find((d) => d.file_path === savedSession.activeFilePath);
                 if (activeDoc) {
                   activeDocId = activeDoc.id;
                 }
@@ -247,7 +279,11 @@ function App() {
         // IMPORTANT: Files from OS are ALWAYS opened in main window, never in detached windows
         const pendingFiles = await invoke<string[]>('get_pending_opened_files');
         if (pendingFiles.length > 0) {
-          console.log('[Init] Files opened via "Open With" - adding', pendingFiles.length, 'files to session');
+          console.log(
+            '[Init] Files opened via "Open With" - adding',
+            pendingFiles.length,
+            'files to session',
+          );
 
           // Fetch current active document (if any) to potentially reuse empty tab for first file
           let activeDoc: Document | null = null;
@@ -271,7 +307,7 @@ function App() {
               const result = await openFileByPath(filePath, i === 0 ? activeDoc : null);
 
               // Set to view mode (not edit mode)
-              setEditModes(prev => ({ ...prev, [result.docId]: false }));
+              setEditModes((prev) => ({ ...prev, [result.docId]: false }));
 
               // Add to recent files (files opened via OS should appear in recent files)
               addToRecentFiles(filePath);
@@ -313,7 +349,7 @@ function App() {
               // Fallback: create empty document if welcome fails
               const docId = await invoke<string>('create_document', {
                 content: '',
-                filePath: null
+                filePath: null,
               });
               await invoke('set_active_document', { docId: docId });
             }
@@ -321,7 +357,7 @@ function App() {
             // Create initial empty document
             const docId = await invoke<string>('create_document', {
               content: '',
-              filePath: null
+              filePath: null,
             });
             // Set it as active
             await invoke('set_active_document', { docId: docId });
@@ -350,7 +386,9 @@ function App() {
     };
 
     let unlisten: UnlistenFn | null = null;
-    setupListener().then(fn => { unlisten = fn; });
+    setupListener().then((fn) => {
+      unlisten = fn;
+    });
 
     return () => {
       if (unlisten) {
@@ -363,15 +401,17 @@ function App() {
   useEffect(() => {
     const setupListener = async () => {
       const unlisten = await listen<DocumentUpdate>('document://updated', ({ payload }) => {
-        setDocuments(prev => prev.map(doc =>
-          doc.id === payload.docId ? payload.document : doc
-        ));
+        setDocuments((prev) =>
+          prev.map((doc) => (doc.id === payload.docId ? payload.document : doc)),
+        );
       });
       return unlisten;
     };
 
     let unlisten: UnlistenFn | null = null;
-    setupListener().then(fn => { unlisten = fn; });
+    setupListener().then((fn) => {
+      unlisten = fn;
+    });
 
     return () => {
       if (unlisten) {
@@ -411,21 +451,25 @@ function App() {
 
     // Extract file paths from documents (only those with actual file paths)
     const openFilePaths = documents
-      .filter(doc => doc.file_path !== null)
-      .map(doc => doc.file_path as string);
+      .filter((doc) => doc.file_path !== null)
+      .map((doc) => doc.file_path as string);
 
     // Get active file path
     const activeFilePath = activeDocument?.file_path || null;
 
     // Build edit modes keyed by file path
     const editModesByPath: Record<string, boolean> = {};
-    documents.forEach(doc => {
+    documents.forEach((doc) => {
       if (doc.file_path && editModes[doc.id] !== undefined) {
         editModesByPath[doc.file_path] = editModes[doc.id];
       }
     });
 
-    console.log('[Session] Auto-saving session:', { openFilePaths, activeFilePath, editModesByPath });
+    console.log('[Session] Auto-saving session:', {
+      openFilePaths,
+      activeFilePath,
+      editModesByPath,
+    });
     saveSessionState(openFilePaths, activeFilePath, editModesByPath);
   }, [documents, activeDocument, editModes]);
 
@@ -433,12 +477,10 @@ function App() {
   useEffect(() => {
     const window = getCurrentWindow();
     const fileName = activeDocument?.file_path
-      ? (activeDocument.file_path.split('/').pop() || activeDocument.file_path.split('\\').pop())
+      ? activeDocument.file_path.split('/').pop() || activeDocument.file_path.split('\\').pop()
       : '';
 
-    const title = fileName
-      ? `${fileName} - MarkDoc`
-      : 'MarkDoc';
+    const title = fileName ? `${fileName} - MarkDoc` : 'MarkDoc';
 
     window.setTitle(title);
   }, [activeDocument?.file_path]);
@@ -477,7 +519,10 @@ function App() {
 
   const syncMenuState = useCallback(async () => {
     const documentOpen = isDocumentOpen;
-    const hasUnsavedChanges = activeDocument?.has_unsaved_changes || (activeDocumentId && optimisticDirty.has(activeDocumentId)) || false;
+    const hasUnsavedChanges =
+      activeDocument?.has_unsaved_changes ||
+      (activeDocumentId && optimisticDirty.has(activeDocumentId)) ||
+      false;
 
     if (!menuReady) {
       pendingMenuStateRef.current = { documentOpen, hasUnsavedChanges };
@@ -486,7 +531,14 @@ function App() {
 
     await applyMenuState(documentOpen, hasUnsavedChanges);
     pendingMenuStateRef.current = null;
-  }, [applyMenuState, activeDocument?.has_unsaved_changes, activeDocumentId, optimisticDirty, isDocumentOpen, menuReady]);
+  }, [
+    applyMenuState,
+    activeDocument?.has_unsaved_changes,
+    activeDocumentId,
+    optimisticDirty,
+    isDocumentOpen,
+    menuReady,
+  ]);
 
   useEffect(() => {
     if (!menuReady) {
@@ -531,14 +583,14 @@ function App() {
 
         // Get active document title for main window
         const activeTabTitle = activeDocument?.file_path
-          ? (activeDocument.file_path.split('/').pop() || activeDocument.file_path.split('\\').pop() || 'Untitled')
+          ? activeDocument.file_path.split('/').pop() ||
+            activeDocument.file_path.split('\\').pop() ||
+            'Untitled'
           : 'Untitled';
         const mainWindowTitle = `MarkDoc (${activeTabTitle})`;
 
         // Start with main window
-        const windowList: [string, string][] = [
-          ['main', mainWindowTitle]
-        ];
+        const windowList: [string, string][] = [['main', mainWindowTitle]];
 
         // Add detached windows (now includes title in the third element)
         detachedWindows.forEach(([windowLabel, _docId, title]) => {
@@ -600,7 +652,10 @@ function App() {
   }, []);
 
   const confirmUnsavedChanges = useCallback(async () => {
-    if (activeDocument?.has_unsaved_changes || (activeDocumentId && optimisticDirty.has(activeDocumentId))) {
+    if (
+      activeDocument?.has_unsaved_changes ||
+      (activeDocumentId && optimisticDirty.has(activeDocumentId))
+    ) {
       return await ask('This document has unsaved changes. Close anyway?', {
         title: 'Unsaved Changes',
         kind: 'warning',
@@ -618,66 +673,67 @@ function App() {
       });
       // Set as active and switch to edit mode for this new document
       await invoke('set_active_document', { docId: docId });
-      setEditModes(prev => ({ ...prev, [docId]: true }));
+      setEditModes((prev) => ({ ...prev, [docId]: true }));
     } catch (error) {
       console.error('Error creating new document:', error);
     }
   }, []);
 
-  const openFile = useCallback(async (existingPath?: string) => {
-    try {
-      let target = existingPath;
+  const openFile = useCallback(
+    async (existingPath?: string) => {
+      try {
+        let target = existingPath;
 
-      if (!target) {
-        const selected = await open({
-          filters: [
-            {
-              name: 'Markdown',
-              extensions: ['md', 'markdown', 'txt'],
-            },
-          ],
-        });
+        if (!target) {
+          const selected = await open({
+            filters: [
+              {
+                name: 'Markdown',
+                extensions: ['md', 'markdown', 'txt'],
+              },
+            ],
+          });
 
-        if (Array.isArray(selected)) {
-          target = selected[0];
-        } else {
-          target = selected ?? undefined;
-        }
-      }
-
-      if (target) {
-        // Use centralized file opening utility (ensures no duplicates, always opens in main window)
-        const result = await openFileByPath(target, activeDocument);
-
-        // Clear optimistic state for the document
-        setOptimisticDirty(prev => {
-          const next = new Set(prev);
-          next.delete(result.docId);
-          return next;
-        });
-        setOptimisticContent(prev => {
-          const { [result.docId]: _, ...rest } = prev;
-          return rest;
-        });
-
-        // Set edit mode to false for opened files (view mode by default)
-        setEditModes(prev => ({ ...prev, [result.docId]: false }));
-
-        // If tab was reused, fetch updated document to ensure UI reflects changes
-        if (result.isReusedTab) {
-          const updatedDoc = await invoke<Document>('get_document', { docId: result.docId });
-          setDocuments(prev => prev.map(doc =>
-            doc.id === result.docId ? updatedDoc : doc
-          ));
+          if (Array.isArray(selected)) {
+            target = selected[0];
+          } else {
+            target = selected ?? undefined;
+          }
         }
 
-        // Add to recent files
-        addToRecentFiles(target);
+        if (target) {
+          // Use centralized file opening utility (ensures no duplicates, always opens in main window)
+          const result = await openFileByPath(target, activeDocument);
+
+          // Clear optimistic state for the document
+          setOptimisticDirty((prev) => {
+            const next = new Set(prev);
+            next.delete(result.docId);
+            return next;
+          });
+          setOptimisticContent((prev) => {
+            const { [result.docId]: _, ...rest } = prev;
+            return rest;
+          });
+
+          // Set edit mode to false for opened files (view mode by default)
+          setEditModes((prev) => ({ ...prev, [result.docId]: false }));
+
+          // If tab was reused, fetch updated document to ensure UI reflects changes
+          if (result.isReusedTab) {
+            const updatedDoc = await invoke<Document>('get_document', { docId: result.docId });
+            setDocuments((prev) => prev.map((doc) => (doc.id === result.docId ? updatedDoc : doc)));
+          }
+
+          // Add to recent files
+          addToRecentFiles(target);
+        }
+      } catch (error) {
+        console.error('Error opening file:', error);
       }
-    } catch (error) {
-      console.error('Error opening file:', error);
-    }
-  }, [addToRecentFiles, activeDocument]);
+    },
+    [addToRecentFiles, activeDocument],
+  );
 
   const handleOpen = useCallback(() => {
     void openFile();
@@ -751,29 +807,29 @@ function App() {
         // Update document with new file path and mark as saved
         await invoke('update_document_file_path', {
           docId: activeDocument.id,
-          filePath: selected
+          filePath: selected,
         });
         await invoke('mark_document_saved', {
           docId: activeDocument.id,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         });
 
         // Clear optimistic dirty state and content
-        setOptimisticDirty(prev => {
+        setOptimisticDirty((prev) => {
           const next = new Set(prev);
           next.delete(activeDocument.id);
           return next;
         });
-        setOptimisticContent(prev => {
+        setOptimisticContent((prev) => {
           const { [activeDocument.id]: _, ...rest } = prev;
           return rest;
         });
 
         // Fetch the updated document to ensure UI reflects the new file path
         const updatedDoc = await invoke<Document>('get_document', { docId: activeDocument.id });
-        setDocuments(prev => prev.map(doc =>
-          doc.id === activeDocument.id ? updatedDoc : doc
-        ));
+        setDocuments((prev) =>
+          prev.map((doc) => (doc.id === activeDocument.id ? updatedDoc : doc)),
+        );
 
         addToRecentFiles(selected);
       }
@@ -800,16 +856,16 @@ function App() {
       await writeTextFile(activeDocument.file_path, contentToSave);
       await invoke('mark_document_saved', {
         docId: activeDocument.id,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       });
 
       // Clear optimistic dirty state and content
-      setOptimisticDirty(prev => {
+      setOptimisticDirty((prev) => {
         const next = new Set(prev);
         next.delete(activeDocument.id);
         return next;
       });
-      setOptimisticContent(prev => {
+      setOptimisticContent((prev) => {
         const { [activeDocument.id]: _, ...rest } = prev;
         return rest;
       });
@@ -819,24 +875,27 @@ function App() {
   }, [activeDocument, handleSaveAs, optimisticContent]);
 
   // Handle content change
-  const handleContentChange = useCallback(async (newContent: string) => {
-    if (!activeDocumentId) {
-      return;
-    }
+  const handleContentChange = useCallback(
+    async (newContent: string) => {
+      if (!activeDocumentId) {
+        return;
+      }
 
-    // Optimistically mark as dirty and store content immediately
-    setOptimisticDirty(prev => new Set(prev).add(activeDocumentId));
-    setOptimisticContent(prev => ({ ...prev, [activeDocumentId]: newContent }));
+      // Optimistically mark as dirty and store content immediately
+      setOptimisticDirty((prev) => new Set(prev).add(activeDocumentId));
+      setOptimisticContent((prev) => ({ ...prev, [activeDocumentId]: newContent }));
 
-    try {
-      await invoke('update_document_content', {
-        docId: activeDocumentId,
-        content: newContent,
-      });
-    } catch (error) {
-      console.error('Error updating document content:', error);
-    }
-  }, [activeDocumentId]);
+      try {
+        await invoke('update_document_content', {
+          docId: activeDocumentId,
+          content: newContent,
+        });
+      } catch (error) {
+        console.error('Error updating document content:', error);
+      }
+    },
+    [activeDocumentId],
+  );
 
   // Handle toggle mode for active document
   const handleToggleMode = useCallback(() => {
@@ -847,32 +906,35 @@ function App() {
     // If switching from view to edit mode, capture the viewer position
     if (!currentEditMode && captureViewerPositionRef.current) {
       const position = captureViewerPositionRef.current();
-      setScrollPositions(prev => ({
+      setScrollPositions((prev) => ({
         ...prev,
-        [activeDocumentId]: position
+        [activeDocumentId]: position,
       }));
     } else if (currentEditMode) {
       // Clear position when switching from edit to view mode
-      setScrollPositions(prev => ({
+      setScrollPositions((prev) => ({
         ...prev,
-        [activeDocumentId]: null
+        [activeDocumentId]: null,
       }));
     }
 
-    setEditModes(prev => ({
+    setEditModes((prev) => ({
       ...prev,
-      [activeDocumentId]: !prev[activeDocumentId]
+      [activeDocumentId]: !prev[activeDocumentId],
     }));
   }, [activeDocumentId, editModes]);
 
   // Handle zoom change for active document
-  const handleZoomChange = useCallback((newZoom: number) => {
-    if (!activeDocumentId) return;
-    setZoomLevels(prev => ({
-      ...prev,
-      [activeDocumentId]: newZoom
-    }));
-  }, [activeDocumentId]);
+  const handleZoomChange = useCallback(
+    (newZoom: number) => {
+      if (!activeDocumentId) return;
+      setZoomLevels((prev) => ({
+        ...prev,
+        [activeDocumentId]: newZoom,
+      }));
+    },
+    [activeDocumentId],
+  );
 
   // Handle zoom in
   const handleZoomIn = useCallback(() => {
@@ -911,7 +973,10 @@ function App() {
 
       // Generate suggested filename
       const baseName = activeDocument.file_path
-        ? activeDocument.file_path.split('/').pop()?.replace(/\.[^/.]+$/, '') || 'untitled'
+        ? activeDocument.file_path
+            .split('/')
+            .pop()
+            ?.replace(/\.[^/.]+$/, '') || 'untitled'
         : 'untitled';
       const suggestedName = sanitizeFilename(baseName) + '.html';
 
@@ -920,10 +985,12 @@ function App() {
       // Show save dialog
       const selected = await save({
         defaultPath: suggestedName,
-        filters: [{
-          name: 'HTML',
-          extensions: ['html', 'htm']
-        }]
+        filters: [
+          {
+            name: 'HTML',
+            extensions: ['html', 'htm'],
+          },
+        ],
       });
 
       if (!selected) {
@@ -935,12 +1002,12 @@ function App() {
 
       // Load theme CSS files from frontend (Vite serves them)
       const [baseCSS, defaultCSS, cobaltCSS, sageCSS, amberCSS, slateCSS] = await Promise.all([
-        fetch('/themes/base.css').then(r => r.text()),
-        fetch('/themes/default.css').then(r => r.text()),
-        fetch('/themes/cobalt.css').then(r => r.text()),
-        fetch('/themes/sage.css').then(r => r.text()),
-        fetch('/themes/amber.css').then(r => r.text()),
-        fetch('/themes/slate.css').then(r => r.text()),
+        fetch('/themes/base.css').then((r) => r.text()),
+        fetch('/themes/default.css').then((r) => r.text()),
+        fetch('/themes/cobalt.css').then((r) => r.text()),
+        fetch('/themes/sage.css').then((r) => r.text()),
+        fetch('/themes/amber.css').then((r) => r.text()),
+        fetch('/themes/slate.css').then((r) => r.text()),
       ]);
 
       setExportProgress({ stage: 'Generating HTML', percent: 60 });
@@ -963,7 +1030,7 @@ function App() {
         content: contentToExport,
         theme: markdownTheme,
         title: baseName,
-        themeCss: themeMap
+        themeCss: themeMap,
       });
 
       setExportProgress({ stage: 'Writing file', percent: 80 });
@@ -972,7 +1039,6 @@ function App() {
       await writeTextFile(selected, htmlContent);
 
       setExportProgress({ stage: 'Complete', percent: 100 });
-
     } catch (error) {
       console.error('HTML export failed:', error);
       setExportProgress({ stage: 'Failed', percent: 0 });
@@ -991,17 +1057,22 @@ function App() {
 
       // Generate suggested filename
       const baseName = activeDocument.file_path
-        ? activeDocument.file_path.split('/').pop()?.replace(/\.[^/.]+$/, '') || 'untitled'
+        ? activeDocument.file_path
+            .split('/')
+            .pop()
+            ?.replace(/\.[^/.]+$/, '') || 'untitled'
         : 'untitled';
       const suggestedName = sanitizeFilename(baseName) + '.pdf';
 
       // Show save dialog
       const selected = await save({
         defaultPath: suggestedName,
-        filters: [{
-          name: 'PDF',
-          extensions: ['pdf']
-        }]
+        filters: [
+          {
+            name: 'PDF',
+            extensions: ['pdf'],
+          },
+        ],
       });
 
       if (!selected) {
@@ -1013,12 +1084,12 @@ function App() {
 
       // Load all theme CSS files from frontend
       const [baseCSS, defaultCSS, cobaltCSS, sageCSS, amberCSS, slateCSS] = await Promise.all([
-        fetch('/themes/base.css').then(r => r.text()),
-        fetch('/themes/default.css').then(r => r.text()),
-        fetch('/themes/cobalt.css').then(r => r.text()),
-        fetch('/themes/sage.css').then(r => r.text()),
-        fetch('/themes/amber.css').then(r => r.text()),
-        fetch('/themes/slate.css').then(r => r.text()),
+        fetch('/themes/base.css').then((r) => r.text()),
+        fetch('/themes/default.css').then((r) => r.text()),
+        fetch('/themes/cobalt.css').then((r) => r.text()),
+        fetch('/themes/sage.css').then((r) => r.text()),
+        fetch('/themes/amber.css').then((r) => r.text()),
+        fetch('/themes/slate.css').then((r) => r.text()),
       ]);
 
       setExportProgress({ stage: 'Rendering HTML', percent: 30 });
@@ -1045,7 +1116,6 @@ function App() {
       });
 
       // Progress updates handled by event listener
-
     } catch (error) {
       console.error('PDF export failed:', error);
       setExportInProgress(false);
@@ -1071,24 +1141,27 @@ function App() {
     }
   }, []);
 
-  const handleTabClose = useCallback(async (tabId: DocumentId) => {
-    const doc = documents.find(d => d.id === tabId);
-    if (doc?.has_unsaved_changes || optimisticDirty.has(tabId)) {
-      const shouldClose = await ask('This document has unsaved changes. Close anyway?', {
-        title: 'Unsaved Changes',
-        kind: 'warning',
-      });
-      if (!shouldClose) {
-        return;
+  const handleTabClose = useCallback(
+    async (tabId: DocumentId) => {
+      const doc = documents.find((d) => d.id === tabId);
+      if (doc?.has_unsaved_changes || optimisticDirty.has(tabId)) {
+        const shouldClose = await ask('This document has unsaved changes. Close anyway?', {
+          title: 'Unsaved Changes',
+          kind: 'warning',
+        });
+        if (!shouldClose) {
+          return;
+        }
       }
-    }
 
-    try {
-      await invoke('close_document', { docId: tabId });
-    } catch (error) {
-      console.error('Error closing tab:', error);
-    }
-  }, [documents, optimisticDirty]);
+      try {
+        await invoke('close_document', { docId: tabId });
+      } catch (error) {
+        console.error('Error closing tab:', error);
+      }
+    },
+    [documents, optimisticDirty],
+  );
 
   const handleTabReorder = useCallback(async (fromIndex: number, toIndex: number) => {
     try {
@@ -1098,48 +1171,51 @@ function App() {
     }
   }, []);
 
-  const handleTabDetach = useCallback(async (tabId: DocumentId, x: number, y: number) => {
-    try {
-      // IMPORTANT: Capture window size FIRST, before any backend calls that might trigger state changes
-      const currentWindow = getCurrentWindow();
-      const windowSize = await currentWindow.innerSize();
+  const handleTabDetach = useCallback(
+    async (tabId: DocumentId, x: number, y: number) => {
+      try {
+        // IMPORTANT: Capture window size FIRST, before any backend calls that might trigger state changes
+        const currentWindow = getCurrentWindow();
+        const windowSize = await currentWindow.innerSize();
 
-      // Find the document to get its title
-      const doc = documents.find(d => d.id === tabId);
-      if (!doc) {
-        console.error('Document not found for detach:', tabId);
-        return;
+        // Find the document to get its title
+        const doc = documents.find((d) => d.id === tabId);
+        if (!doc) {
+          console.error('Document not found for detach:', tabId);
+          return;
+        }
+
+        const title = doc.file_path
+          ? doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled'
+          : 'Untitled';
+
+        // Get the edit mode for this tab
+        const tabEditMode = editModes[tabId] ?? false;
+
+        // Generate unique window label
+        const windowLabel = `detached_${tabId}`;
+
+        // Call backend to detach the document
+        await invoke('detach_document', {
+          docId: tabId,
+          windowLabel: windowLabel,
+        });
+
+        // Create the detached window with edit mode state, captured dimensions, and autosize preference
+        await createDetachedWindow(
+          tabId,
+          title,
+          { x, y },
+          tabEditMode,
+          { width: windowSize.width, height: windowSize.height },
+          windowPrefs.autosize,
+        );
+      } catch (error) {
+        console.error('Error detaching tab:', error);
       }
-
-      const title = doc.file_path
-        ? (doc.file_path.split('/').pop() || doc.file_path.split('\\').pop() || 'Untitled')
-        : 'Untitled';
-
-      // Get the edit mode for this tab
-      const tabEditMode = editModes[tabId] ?? false;
-
-      // Generate unique window label
-      const windowLabel = `detached_${tabId}`;
-
-      // Call backend to detach the document
-      await invoke('detach_document', {
-        docId: tabId,
-        windowLabel: windowLabel,
-      });
-
-      // Create the detached window with edit mode state, captured dimensions, and autosize preference
-      await createDetachedWindow(
-        tabId,
-        title,
-        { x, y },
-        tabEditMode,
-        { width: windowSize.width, height: windowSize.height },
-        windowPrefs.autosize
-      );
-    } catch (error) {
-      console.error('Error detaching tab:', error);
-    }
-  }, [documents, editModes, windowPrefs.autosize]);
+    },
+    [documents, editModes, windowPrefs.autosize],
+  );
 
   // Listen for export progress events
   useEffect(() => {
@@ -1167,10 +1243,12 @@ function App() {
     };
 
     let unlisteners: UnlistenFn[] = [];
-    setupListeners().then(listeners => { unlisteners = listeners; });
+    setupListeners().then((listeners) => {
+      unlisteners = listeners;
+    });
 
     return () => {
-      unlisteners.forEach(unlisten => unlisten());
+      unlisteners.forEach((unlisten) => unlisten());
     };
   }, []);
 
@@ -1197,7 +1275,23 @@ function App() {
       handleThemeSage: () => setMarkdownTheme('sage'),
       handleHelp,
     };
-  }, [handleClose, handleNew, handleOpen, handleSave, handleSaveAs, handleToggleMode, openFile, handleExportHtml, handleExportPdf, handleZoomIn, handleZoomOut, handleZoomReset, handleToggleSidebar, setMarkdownTheme, handleHelp]);
+  }, [
+    handleClose,
+    handleNew,
+    handleOpen,
+    handleSave,
+    handleSaveAs,
+    handleToggleMode,
+    openFile,
+    handleExportHtml,
+    handleExportPdf,
+    handleZoomIn,
+    handleZoomOut,
+    handleZoomReset,
+    handleToggleSidebar,
+    setMarkdownTheme,
+    handleHelp,
+  ]);
 
   useEffect(() => {
     const pending: { disposed: boolean; listeners: UnlistenFn[] } = {
@@ -1335,7 +1429,7 @@ function App() {
             const result = await openFileByPath(filePath, i === 0 ? activeDoc : null);
 
             // Set to view mode (not edit mode)
-            setEditModes(prev => ({ ...prev, [result.docId]: false }));
+            setEditModes((prev) => ({ ...prev, [result.docId]: false }));
 
             // Add to recent files (files opened via OS should appear in recent files)
             addToRecentFiles(filePath);
@@ -1369,8 +1463,8 @@ function App() {
         event.preventDefault();
 
         // Now check if any document has unsaved changes
-        const hasAnyUnsavedChanges = documents.some(doc =>
-          doc.has_unsaved_changes || optimisticDirty.has(doc.id)
+        const hasAnyUnsavedChanges = documents.some(
+          (doc) => doc.has_unsaved_changes || optimisticDirty.has(doc.id),
         );
 
         if (hasAnyUnsavedChanges) {
@@ -1380,7 +1474,7 @@ function App() {
             {
               title: 'Unsaved Changes',
               kind: 'warning',
-            }
+            },
           );
 
           // If user confirms, manually destroy the window
@@ -1399,7 +1493,9 @@ function App() {
     };
 
     let unlisten: (() => void) | null = null;
-    setupCloseHandler().then(fn => { unlisten = fn; });
+    setupCloseHandler().then((fn) => {
+      unlisten = fn;
+    });
 
     return () => {
       if (unlisten) {
@@ -1414,21 +1510,25 @@ function App() {
       console.log('[Session] beforeunload event fired - saving session');
       // Extract file paths from documents (only those with actual file paths)
       const openFilePaths = documents
-        .filter(doc => doc.file_path !== null)
-        .map(doc => doc.file_path as string);
+        .filter((doc) => doc.file_path !== null)
+        .map((doc) => doc.file_path as string);
 
       // Get active file path
       const activeFilePath = activeDocument?.file_path || null;
 
       // Build edit modes keyed by file path
       const editModesByPath: Record<string, boolean> = {};
-      documents.forEach(doc => {
+      documents.forEach((doc) => {
         if (doc.file_path && editModes[doc.id] !== undefined) {
           editModesByPath[doc.file_path] = editModes[doc.id];
         }
       });
 
-      console.log('[Session] beforeunload saving:', { openFilePaths, activeFilePath, editModesByPath });
+      console.log('[Session] beforeunload saving:', {
+        openFilePaths,
+        activeFilePath,
+        editModesByPath,
+      });
       saveSessionState(openFilePaths, activeFilePath, editModesByPath);
     };
 
@@ -1440,7 +1540,11 @@ function App() {
   }, [documents, activeDocument, editModes]);
 
   return (
-    <div className="h-screen w-screen" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }} data-testid="app-shell">
+    <div
+      className="h-screen w-screen"
+      style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+      data-testid="app-shell"
+    >
       <div style={{ position: 'relative', flexShrink: 0, overflow: 'visible', zIndex: 10000 }}>
         <TabBar
           tabs={tabs}
@@ -1500,7 +1604,9 @@ function App() {
           <Viewer
             content={activeDocument?.content || ''}
             theme={markdownTheme}
-            getCapturePositionCallback={(fn) => { captureViewerPositionRef.current = fn; }}
+            getCapturePositionCallback={(fn) => {
+              captureViewerPositionRef.current = fn;
+            }}
             sidebarOpen={sidebar.isOpen}
             sidebarWidth={sidebar.width}
             onSidebarResize={sidebar.setWidth}

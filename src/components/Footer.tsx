@@ -12,9 +12,10 @@ export function Footer({ content, lastSavedAt, isDocumentOpen }: FooterProps) {
     const trimmedContent = content.trim();
 
     // Word count (split on whitespace and filter empty strings)
-    const words = trimmedContent.length > 0
-      ? trimmedContent.split(/\s+/).filter(word => word.length > 0).length
-      : 0;
+    const words =
+      trimmedContent.length > 0
+        ? trimmedContent.split(/\s+/).filter((word) => word.length > 0).length
+        : 0;
 
     // Character count (including spaces)
     const characters = content.length;
@@ -87,11 +88,17 @@ export function Footer({ content, lastSavedAt, isDocumentOpen }: FooterProps) {
         </Tooltip>
       </div>
       <div className="footer-right">
-        <span className="footer-item">{stats.lines} {stats.lines === 1 ? 'line' : 'lines'}</span>
+        <span className="footer-item">
+          {stats.lines} {stats.lines === 1 ? 'line' : 'lines'}
+        </span>
         <span className="footer-separator">|</span>
-        <span className="footer-item">{stats.words} {stats.words === 1 ? 'word' : 'words'}</span>
+        <span className="footer-item">
+          {stats.words} {stats.words === 1 ? 'word' : 'words'}
+        </span>
         <span className="footer-separator">|</span>
-        <span className="footer-item">{stats.characters} {stats.characters === 1 ? 'char' : 'chars'}</span>
+        <span className="footer-item">
+          {stats.characters} {stats.characters === 1 ? 'char' : 'chars'}
+        </span>
         <span className="footer-separator">|</span>
         <span className="footer-item">{stats.readingMinutes} min read</span>
       </div>

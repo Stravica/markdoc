@@ -35,7 +35,10 @@ export interface PlatformBridge {
   readTextFile: (path: string) => Promise<string>;
   writeTextFile: (path: string, contents: string) => Promise<void>;
   invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
-  listen: <T>(event: string, handler: (event: { event: string; payload: T }) => void) => Promise<UnlistenFn>;
+  listen: <T>(
+    event: string,
+    handler: (event: { event: string; payload: T }) => void,
+  ) => Promise<UnlistenFn>;
   getCurrentWindow: () => AppWindow;
   createWebviewWindow: (label: string, options: Record<string, unknown>) => WebviewInstance;
   openUrl: (url: string) => Promise<void>;

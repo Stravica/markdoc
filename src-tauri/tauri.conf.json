@@ -26,9 +26,7 @@
         {
           "identifier": "main-capability",
           "description": "Main window capability",
-          "windows": [
-            "main"
-          ],
+          "windows": ["main"],
           "permissions": [
             "core:default",
             "core:event:allow-listen",
@@ -99,9 +97,7 @@
         {
           "identifier": "detached-capability",
           "description": "Capability for detached document windows",
-          "windows": [
-            "detached_*"
-          ],
+          "windows": ["detached_*"],
           "permissions": [
             "core:default",
             "core:event:allow-listen",
@@ -177,10 +173,7 @@
     ],
     "fileAssociations": [
       {
-        "ext": [
-          "md",
-          "markdown"
-        ],
+        "ext": ["md", "markdown"],
         "name": "Markdown Document",
         "description": "Markdown text document",
         "role": "Editor",
@@ -193,12 +186,8 @@
         "type": "downloadBootstrapper"
       },
       "wix": {
-        "fragmentPaths": [
-          "wix/file-associations.wxs"
-        ],
-        "componentRefs": [
-          "FileAssociationRegistryEntries"
-        ]
+        "fragmentPaths": ["wix/file-associations.wxs"],
+        "componentRefs": ["FileAssociationRegistryEntries"]
       }
     }
   },

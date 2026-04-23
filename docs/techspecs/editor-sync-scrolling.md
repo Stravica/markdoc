@@ -54,12 +54,12 @@ const targetScrollTop = scrollPercent * (targetScrollHeight - targetClientHeight
 The hook uses a simple lock mechanism to prevent infinite scrolling loops:
 
 ```typescript
-const scrollSourceRef = useRef<ScrollSource>(null);  // 'editor' | 'viewer' | null
+const scrollSourceRef = useRef<ScrollSource>(null); // 'editor' | 'viewer' | null
 const isScrollingRef = useRef(false);
 
 // Before syncing
-if (scrollSourceRef.current === 'viewer') return;  // Don't sync if viewer initiated
-scrollSourceRef.current = 'editor';  // Mark as editor-initiated
+if (scrollSourceRef.current === 'viewer') return; // Don't sync if viewer initiated
+scrollSourceRef.current = 'editor'; // Mark as editor-initiated
 
 // Clear lock after timeout
 setTimeout(() => {
@@ -76,25 +76,26 @@ The synchronized scrolling **requires specific CSS setup** to work correctly:
 ```css
 /* Editor pane must not scroll - CodeMirror handles scrolling internally */
 .editor-pane {
-  overflow: hidden;           /* Prevent outer scroll */
-  display: flex;              /* Flex container */
+  overflow: hidden; /* Prevent outer scroll */
+  display: flex; /* Flex container */
   flex-direction: column;
 }
 
 /* CodeMirror must fill container and handle its own scrolling */
 .editor-pane .cm-editor {
-  height: 100%;               /* Fill parent */
+  height: 100%; /* Fill parent */
   overflow: hidden;
 }
 
 .editor-pane .cm-scroller {
-  overflow: auto !important;  /* CodeMirror's internal scroller */
+  overflow: auto !important; /* CodeMirror's internal scroller */
 }
 ```
 
 #### Why This Matters
 
 **BEFORE (Broken):**
+
 - `editor-pane` had `overflow: auto`
 - CodeMirror expanded to full content height
 - Scrolling happened on outer container
@@ -102,6 +103,7 @@ The synchronized scrolling **requires specific CSS setup** to work correctly:
 - **Result**: Sync percentage always 0, no scrolling
 
 **AFTER (Working):**
+
 - `editor-pane` has `overflow: hidden`
 - CodeMirror constrained to viewport height
 - Scrolling happens within `cm-scroller`
@@ -140,9 +142,9 @@ When switching from viewer mode to editor mode:
 ```typescript
 // In App.tsx - before switching to edit mode
 const position = captureViewerPositionRef.current();
-setScrollPositions(prev => ({
+setScrollPositions((prev) => ({
   ...prev,
-  [activeDocumentId]: position
+  [activeDocumentId]: position,
 }));
 
 // In Editor - after CodeMirror initializes
@@ -172,6 +174,7 @@ if (!isInitializingRef.current && (update.geometryChanged || update.viewportChan
 ```
 
 This prevents:
+
 - Initial geometry calculations from triggering sync
 - Position restoration from being overwritten
 - Unnecessary scroll events during mounting
@@ -185,7 +188,7 @@ const contentRefState = useRef<HTMLDivElement | null>(null);
 const scrollContainerRefState = useRef<HTMLDivElement | null>(null);
 
 const setContentRef = useCallback((ref: HTMLDivElement | null) => {
-  contentRefState.current = ref;  // No setState, no re-render
+  contentRefState.current = ref; // No setState, no re-render
 }, []);
 ```
 

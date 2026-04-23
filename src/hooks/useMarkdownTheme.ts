@@ -7,7 +7,13 @@ const STORAGE_KEY = 'markdoc-md-theme';
 export function useMarkdownTheme() {
   const [theme, setTheme] = useState<MarkdownTheme>(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'default' || stored === 'cobalt' || stored === 'sage' || stored === 'amber' || stored === 'slate') {
+    if (
+      stored === 'default' ||
+      stored === 'cobalt' ||
+      stored === 'sage' ||
+      stored === 'amber' ||
+      stored === 'slate'
+    ) {
       return stored;
     }
     return 'default';

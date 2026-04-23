@@ -4,10 +4,10 @@
  */
 
 export interface LineMapEntry {
-  sourceLine: number;      // Line number in markdown source (1-indexed)
-  element: HTMLElement;     // Corresponding DOM element in preview
-  offsetTop: number;        // Cached position from container top
-  height: number;          // Element height
+  sourceLine: number; // Line number in markdown source (1-indexed)
+  element: HTMLElement; // Corresponding DOM element in preview
+  offsetTop: number; // Cached position from container top
+  height: number; // Element height
 }
 
 export interface SyncScrollMap {
@@ -25,7 +25,7 @@ export interface SyncScrollMap {
  */
 export function buildScrollMap(
   contentContainer: HTMLElement,
-  scrollContainer: HTMLElement
+  scrollContainer: HTMLElement,
 ): SyncScrollMap {
   const entries: LineMapEntry[] = [];
 
@@ -89,7 +89,8 @@ export function buildScrollMap(
   return {
     entries: uniqueEntries,
     lastUpdated: Date.now(),
-    documentLength: uniqueEntries.length > 0 ? uniqueEntries[uniqueEntries.length - 1].sourceLine : 0,
+    documentLength:
+      uniqueEntries.length > 0 ? uniqueEntries[uniqueEntries.length - 1].sourceLine : 0,
   };
 }
 
@@ -148,7 +149,7 @@ export function findEntryForScrollTop(map: SyncScrollMap, scrollTop: number): Li
 export function calculateScrollTop(
   map: SyncScrollMap,
   line: number,
-  percentWithinLine: number = 0
+  percentWithinLine: number = 0,
 ): number {
   if (map.entries.length === 0) return 0;
 
@@ -165,7 +166,7 @@ export function calculateScrollTop(
 
   if (!nextEntry || entry.sourceLine === line) {
     // No next entry or exact match, use current entry with percentage
-    return entry.offsetTop + (entry.height * percentWithinLine);
+    return entry.offsetTop + entry.height * percentWithinLine;
   }
 
   // Interpolate between current and next entry
@@ -181,7 +182,7 @@ export function calculateScrollTop(
  */
 export function calculateLineFromScrollTop(
   map: SyncScrollMap,
-  scrollTop: number
+  scrollTop: number,
 ): { line: number; percent: number } {
   if (map.entries.length === 0) {
     return { line: 1, percent: 0 };
@@ -196,7 +197,8 @@ export function calculateLineFromScrollTop(
 
   // Calculate percentage within the element
   const offsetWithinElement = scrollTop - entry.offsetTop;
-  const percent = entry.height > 0 ? Math.max(0, Math.min(1, offsetWithinElement / entry.height)) : 0;
+  const percent =
+    entry.height > 0 ? Math.max(0, Math.min(1, offsetWithinElement / entry.height)) : 0;
 
   return {
     line: entry.sourceLine,
@@ -210,7 +212,7 @@ export function calculateLineFromScrollTop(
 export function isMapOutdated(
   map: SyncScrollMap | null,
   documentLength: number,
-  maxAgeMs: number = 5000
+  maxAgeMs: number = 5000,
 ): boolean {
   if (!map) return true;
 

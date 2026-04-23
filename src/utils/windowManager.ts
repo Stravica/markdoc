@@ -10,7 +10,7 @@ export async function createDetachedWindow(
   position: { x: number; y: number },
   editMode: boolean = false,
   size?: { width: number; height: number },
-  autosize: boolean = false
+  autosize: boolean = false,
 ): Promise<ReturnType<typeof createWebviewWindow>> {
   const windowLabel = `detached_${docId}`;
 
@@ -57,7 +57,7 @@ export async function createDetachedWindow(
  */
 export async function getScreenCoordinates(
   clientX: number,
-  clientY: number
+  clientY: number,
 ): Promise<{ x: number; y: number }> {
   // In Tauri, we need to account for the window position
   // For now, use the client coordinates directly as Tauri will handle screen positioning
