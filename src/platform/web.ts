@@ -150,9 +150,16 @@ class MockBackend {
   state: BackendState = createInitialState();
   exportInFlight: ReturnType<typeof setTimeout> | null = null;
   exportCancelled = false;
+  /**
+   * History of invoke calls (command + args). Intended for e2e / Playwright
+   * assertions that need to verify a backend call took place with the right
+   * arguments. Cleared via `reset()`.
+   */
+  calls: Array<{ cmd: string; args: Record<string, unknown> }> = [];
 
   reset(): void {
     this.state = createInitialState();
+    this.calls = [];
   }
 
   /**
@@ -191,6 +198,7 @@ class MockBackend {
   }
 
   async invoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+    this.calls.push({ cmd, args });
     switch (cmd) {
       case 'open_file_in_window': {
         const path = args.path as string;
@@ -234,6 +242,11 @@ class MockBackend {
       }
       case 'is_menu_ready': {
         return true as unknown as T;
+      }
+      case 'refresh_menus': {
+        // No-op in web mode — native menu doesn't exist. The call is recorded
+        // in `this.calls` so tests can assert the frontend pushed an update.
+        return undefined as T;
       }
       case 'get_app_version': {
         return {

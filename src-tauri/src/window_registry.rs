@@ -191,4 +191,83 @@ mod tests {
         assert!(registry.lookup_by_label("main").is_none());
         assert_eq!(registry.lookup_by_label("viewer-3"), Some(path.as_path()));
     }
+
+    #[test]
+    fn label_allocator_does_not_reuse_released_labels() {
+        let mut registry = WindowRegistry::new();
+        let first = registry.next_viewer_label();
+        assert_eq!(first, "viewer-1");
+
+        // Register, then release it — the next allocation must still advance.
+        registry.register(first.clone(), PathBuf::from("/tmp/a.md"));
+        registry.release_label(&first);
+        assert_eq!(registry.next_viewer_label(), "viewer-2");
+
+        // Even across many register/release cycles, the counter is monotonic.
+        for _ in 0..5 {
+            let label = registry.next_viewer_label();
+            registry.register(label.clone(), PathBuf::from(format!("/tmp/{}.md", label)));
+            registry.release_label(&label);
+        }
+        // Two labels were allocated (viewer-1, viewer-2) before this loop, so
+        // we've now allocated up to viewer-7.
+        assert_eq!(registry.next_viewer_label(), "viewer-8");
+    }
+
+    /// Verifies that two paths which canonicalise to the same absolute path
+    /// (here, a file and a symlink to it) collapse to a single registry entry
+    /// when callers normalise with `fs::canonicalize`.
+    #[cfg(unix)]
+    #[test]
+    fn canonical_path_via_symlink_collapses_to_same_entry() {
+        use std::fs;
+        use std::os::unix::fs::symlink;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let real = dir.path().join("real.md");
+        fs::write(&real, b"# Hi\n").expect("write file");
+
+        let link = dir.path().join("alias.md");
+        if symlink(&real, &link).is_err() {
+            // Environment forbids symlinks — skip cleanly.
+            return;
+        }
+
+        let canon_real = fs::canonicalize(&real).expect("canonicalize real");
+        let canon_link = fs::canonicalize(&link).expect("canonicalize link");
+        assert_eq!(
+            canon_real, canon_link,
+            "symlink should canonicalize to the real path",
+        );
+
+        let mut registry = WindowRegistry::new();
+        registry.register("main".to_string(), canon_real.clone());
+        // Re-opening via the symlinked path should resolve to the same registry
+        // entry — we must look up using the canonical form.
+        assert_eq!(registry.lookup_by_path(&canon_link), Some("main"));
+        assert_eq!(registry.list().len(), 1);
+    }
+
+    /// Paths containing `..` components should collapse after canonicalisation.
+    /// We build a path like `<tmp>/a/../a/file.md` and expect it to match the
+    /// already-registered canonical entry for `<tmp>/a/file.md`.
+    #[test]
+    fn canonical_path_via_dotdot_collapses_to_same_entry() {
+        use std::fs;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let sub = dir.path().join("a");
+        fs::create_dir_all(&sub).expect("mkdir");
+        let file = sub.join("file.md");
+        fs::write(&file, b"# Hi\n").expect("write file");
+
+        let canonical = fs::canonicalize(&file).expect("canonicalize file");
+        let dotdot = dir.path().join("a").join("..").join("a").join("file.md");
+        let canon_dotdot = fs::canonicalize(&dotdot).expect("canonicalize dotdot");
+        assert_eq!(canonical, canon_dotdot);
+
+        let mut registry = WindowRegistry::new();
+        registry.register("main".to_string(), canonical.clone());
+        assert_eq!(registry.lookup_by_path(&canon_dotdot), Some("main"));
+    }
 }
