@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import MarkdownIt from 'markdown-it';
 import DOMPurify from 'isomorphic-dompurify';
 import Prism from 'prismjs';
-import { markdownLinePlugin } from '../utils/markdownLinePlugin';
-import { useSyncScrollSimple } from '../hooks/useSyncScrollSimple';
 import { useDocumentOutline } from '../hooks/useDocumentOutline';
 import { DocumentSidebar } from './DocumentSidebar';
 import 'prismjs/components/prism-javascript';
@@ -19,46 +17,35 @@ import 'prismjs/components/prism-yaml';
 import 'prismjs/components/prism-rust';
 import 'prismjs/components/prism-go';
 import { interceptLinksInContainer } from '../utils/linkHandler';
+import type { ThemeName } from '../types';
 
 interface ViewerProps {
   content: string;
-  theme: 'default' | 'cobalt' | 'sage' | 'amber' | 'slate';
-  contentRef?: (node: HTMLDivElement | null) => void;
-  scrollContainerRef?: (node: HTMLDivElement | null) => void;
-  onScroll?: (event: React.UIEvent<HTMLDivElement>) => void;
-  getCapturePositionCallback?: (fn: () => number) => void;
-  autoScrollEnabled?: boolean;
-  editorScrollToTop?: () => void;
-  onRenderedHtml?: (html: string) => void;
+  theme: ThemeName;
   sidebarOpen?: boolean;
   sidebarWidth?: number;
   onSidebarResize?: (width: number) => void;
 }
 
-// Configure markdown-it with custom fence renderer
+// Configure markdown-it.
 const md = new MarkdownIt({
   html: true,
   linkify: true,
   typographer: true,
   breaks: true,
   highlight: (_str, _lang) => {
-    // We'll handle highlighting in the custom fence renderer
+    // We handle highlighting in the custom fence renderer.
     return '';
   },
 });
 
-// Apply plugin to inject source-line attributes for scroll synchronization
-md.use(markdownLinePlugin);
-
-// Custom fence renderer for enhanced code blocks
+// Custom fence renderer for enhanced code blocks.
 md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
   const token = tokens[idx];
   const info = token.info ? md.utils.escapeHtml(token.info.trim()) : '';
   const langName = info ? info.split(/\s+/g)[0] : '';
   const code = token.content;
-  const sourceLine = token.map ? token.map[0] + 1 : 0;
 
-  // Language display name mapping
   const languageNames: Record<string, string> = {
     js: 'JavaScript',
     javascript: 'JavaScript',
@@ -83,10 +70,10 @@ md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
     xml: 'XML',
   };
 
-  const displayLang = languageNames[langName.toLowerCase()] || (langName || 'Text');
+  const displayLang = languageNames[langName.toLowerCase()] || langName || 'Text';
 
   return `
-    <div class="code-block-wrapper" data-language="${langName}" data-source-line="${sourceLine}">
+    <div class="code-block-wrapper" data-language="${langName}">
       <div class="code-block-header">
         <span class="code-language">${displayLang}</span>
         <button class="code-copy-btn" data-code="${md.utils.escapeHtml(code)}" aria-label="Copy code">
@@ -101,9 +88,15 @@ md.renderer.rules.fence = (tokens, idx, _options, _env, _slf) => {
   `;
 };
 
-export function Viewer({ content, theme, contentRef, scrollContainerRef, onScroll, getCapturePositionCallback, autoScrollEnabled, editorScrollToTop, onRenderedHtml, sidebarOpen = false, sidebarWidth = 240, onSidebarResize }: ViewerProps) {
-  const internalContentRef = useRef<HTMLDivElement>(null);
-  const internalScrollContainerRef = useRef<HTMLDivElement>(null);
+export function Viewer({
+  content,
+  theme,
+  sidebarOpen = false,
+  sidebarWidth = 240,
+  onSidebarResize,
+}: ViewerProps) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [tooltipState, setTooltipState] = useState<{
     visible: boolean;
     text: string;
@@ -115,147 +108,138 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   const [activeHeadingId, setActiveHeadingId] = useState<string | undefined>();
   const [isDraggingSidebar, setIsDraggingSidebar] = useState(false);
 
-  // Extract headings from rendered HTML
   const headings = useDocumentOutline(renderedHtml);
 
-  // Only use sync scroll hook when getCapturePositionCallback is provided (standalone viewer mode)
-  const syncHook = getCapturePositionCallback ? useSyncScrollSimple(
-    () => null, // No editor view in standalone mode
-    content
-  ) : null;
-
-  // Provide capture callback to parent if requested
+  // Render markdown and apply syntax highlighting.
   useEffect(() => {
-    if (getCapturePositionCallback && syncHook) {
-      getCapturePositionCallback(syncHook.captureViewerPosition);
-    }
-  }, [getCapturePositionCallback, syncHook]);
+    if (!contentRef.current) return;
 
-  // Combine internal and external refs for content
-  const setContentRef = useCallback((node: HTMLDivElement | null) => {
-    internalContentRef.current = node;
-    if (contentRef) {
-      contentRef(node);
-    }
-    // Also set for standalone sync scroll hook if present
-    if (syncHook) {
-      syncHook.setContentRef(node);
-    }
-  }, [contentRef, syncHook]);
+    const rendered = md.render(
+      content || '# Welcome to MarkDoc\n\nStart by opening a file or creating a new one.',
+    );
 
-  // Combine internal and external refs for scroll container
-  const setScrollContainerRef = useCallback((node: HTMLDivElement | null) => {
-    internalScrollContainerRef.current = node;
-    if (scrollContainerRef) {
-      scrollContainerRef(node);
-    }
-    // Also set for standalone sync scroll hook if present
-    if (syncHook) {
-      syncHook.setScrollContainerRef(node);
-    }
-  }, [scrollContainerRef, syncHook]);
+    const sanitized = DOMPurify.sanitize(rendered, {
+      ALLOWED_TAGS: [
+        'h1',
+        'h2',
+        'h3',
+        'h4',
+        'h5',
+        'h6',
+        'p',
+        'br',
+        'hr',
+        'strong',
+        'em',
+        'b',
+        'i',
+        'u',
+        's',
+        'mark',
+        'code',
+        'pre',
+        'ul',
+        'ol',
+        'li',
+        'a',
+        'blockquote',
+        'table',
+        'thead',
+        'tbody',
+        'tr',
+        'th',
+        'td',
+        'div',
+        'span',
+        'img',
+        'button',
+        'svg',
+        'path',
+        'rect',
+      ],
+      ALLOWED_ATTR: [
+        'href',
+        'title',
+        'target',
+        'rel',
+        'class',
+        'id',
+        'src',
+        'alt',
+        'width',
+        'height',
+        'data-language',
+        'data-code',
+        'aria-label',
+        'viewBox',
+        'fill',
+        'stroke',
+        'stroke-width',
+        'stroke-linecap',
+        'stroke-linejoin',
+        'x',
+        'y',
+        'rx',
+        'd',
+      ],
+      ALLOWED_URI_REGEXP:
+        /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+    });
 
-  // Render markdown and apply syntax highlighting
-  useEffect(() => {
-    if (internalContentRef.current) {
-      const rendered = md.render(
-        content || '# Welcome to MarkDoc\n\nStart by opening a file or creating a new one.'
-      );
+    contentRef.current.innerHTML = sanitized;
 
-      // Sanitize HTML to prevent XSS attacks
-      const sanitized = DOMPurify.sanitize(rendered, {
-        ALLOWED_TAGS: [
-          'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-          'p', 'br', 'hr',
-          'strong', 'em', 'b', 'i', 'u', 's', 'mark', 'code', 'pre',
-          'ul', 'ol', 'li',
-          'a',
-          'blockquote',
-          'table', 'thead', 'tbody', 'tr', 'th', 'td',
-          'div', 'span',
-          'img',
-          'button', 'svg', 'path', 'rect', // For code copy buttons
-        ],
-        ALLOWED_ATTR: [
-          'href', 'title', 'target', 'rel',
-          'class', 'id',
-          'src', 'alt', 'width', 'height',
-          'data-language', 'data-code', 'data-source-line', 'aria-label',
-          'viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-liejoin',
-          'x', 'y', 'rx', 'd',
-        ],
-        ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
-      });
+    // Inject IDs into headings for navigation.
+    const headingElements = contentRef.current.querySelectorAll('h1, h2, h3, h4, h5, h6');
+    const headingCounts = new Map<string, number>();
 
-      internalContentRef.current.innerHTML = sanitized;
+    headingElements.forEach((element) => {
+      const text = element.textContent?.trim() || '';
+      if (!text) return;
 
-      // Inject IDs into headings for navigation
-      const headingElements = internalContentRef.current.querySelectorAll('h1, h2, h3, h4, h5, h6');
-      const headingCounts = new Map<string, number>();
+      const baseId = text
+        .toLowerCase()
+        .replace(/[^\w\s-]/g, '')
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
 
-      headingElements.forEach((element) => {
-        const text = element.textContent?.trim() || '';
-        if (!text) return;
+      const count = headingCounts.get(baseId) || 0;
+      headingCounts.set(baseId, count + 1);
+      const id = count === 0 ? baseId : `${baseId}-${count}`;
 
-        // Generate stable ID matching useDocumentOutline logic
-        const baseId = text
-          .toLowerCase()
-          .replace(/[^\w\s-]/g, '')
-          .replace(/\s+/g, '-')
-          .replace(/-+/g, '-')
-          .replace(/^-|-$/g, '');
+      element.setAttribute('id', id);
+    });
 
-        const count = headingCounts.get(baseId) || 0;
-        headingCounts.set(baseId, count + 1);
-        const id = count === 0 ? baseId : `${baseId}-${count}`;
+    setRenderedHtml(contentRef.current.innerHTML);
 
-        element.setAttribute('id', id);
-      });
+    // Apply Prism syntax highlighting.
+    const codeBlocks = contentRef.current.querySelectorAll('pre code[class*="language-"]');
+    codeBlocks.forEach((block) => {
+      Prism.highlightElement(block as HTMLElement);
+    });
 
-      // Store rendered HTML for outline extraction
-      setRenderedHtml(internalContentRef.current.innerHTML);
+    // Attach copy button handlers.
+    const copyButtons = contentRef.current.querySelectorAll('.code-copy-btn');
+    copyButtons.forEach((button) => {
+      const codeContent = button.getAttribute('data-code') || '';
 
-      // Notify parent of rendered HTML (for Editor's sidebar integration)
-      if (onRenderedHtml) {
-        onRenderedHtml(internalContentRef.current.innerHTML);
+      button.addEventListener('mouseenter', handleCopyButtonHover);
+      button.addEventListener('mouseleave', handleCopyButtonLeave);
+      button.addEventListener('click', () => handleCopyClick(codeContent, button as HTMLElement));
+    });
+
+    const cleanupLinks = interceptLinksInContainer(contentRef.current);
+
+    return () => {
+      if (contentRef.current) {
+        const buttons = contentRef.current.querySelectorAll('.code-copy-btn');
+        buttons.forEach((button) => {
+          button.removeEventListener('mouseenter', handleCopyButtonHover);
+          button.removeEventListener('mouseleave', handleCopyButtonLeave);
+        });
       }
-
-      // Apply Prism syntax highlighting to all code blocks
-      const codeBlocks = internalContentRef.current.querySelectorAll('pre code[class*="language-"]');
-      codeBlocks.forEach((block) => {
-        Prism.highlightElement(block as HTMLElement);
-      });
-
-      // Attach copy button handlers
-      const copyButtons = internalContentRef.current.querySelectorAll('.code-copy-btn');
-      copyButtons.forEach((button) => {
-        const codeContent = button.getAttribute('data-code') || '';
-
-        button.addEventListener('mouseenter', handleCopyButtonHover);
-        button.addEventListener('mouseleave', handleCopyButtonLeave);
-        button.addEventListener('click', () => handleCopyClick(codeContent, button as HTMLElement));
-      });
-
-      // Set up link interception for security
-      const cleanupLinks = interceptLinksInContainer(internalContentRef.current);
-
-      // Cleanup function
-      return () => {
-        if (internalContentRef.current) {
-          const copyButtons = internalContentRef.current.querySelectorAll('.code-copy-btn');
-          copyButtons.forEach((button) => {
-            button.removeEventListener('mouseenter', handleCopyButtonHover);
-            button.removeEventListener('mouseleave', handleCopyButtonLeave);
-          });
-        }
-
-        // Clean up link interception
-        cleanupLinks();
-      };
-    }
-
-    // Cleanup function (if internalContentRef.current is null)
-    return () => {};
+      cleanupLinks();
+    };
   }, [content]);
 
   const handleCopyButtonHover = (e: Event) => {
@@ -271,99 +255,76 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
     try {
       await navigator.clipboard.writeText(code);
       setTooltipState({ visible: true, text: 'Copied!', element: button });
-
-      // Reset tooltip after 1.5 seconds
       setTimeout(() => {
         setTooltipState({ visible: false, text: '', element: null });
       }, 1500);
     } catch (err) {
       console.error('Failed to copy code:', err);
       setTooltipState({ visible: true, text: 'Failed to copy', element: button });
-
       setTimeout(() => {
         setTooltipState({ visible: false, text: '', element: null });
       }, 1500);
     }
   };
 
-  // Track scroll position to show/hide scroll-to-top button
   const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const target = event.currentTarget;
     setShowScrollToTop(target.scrollTop > 200);
-
-    // Call parent's onScroll handler if provided
-    if (onScroll) {
-      onScroll(event);
-    }
   };
 
-  // Handle scroll-to-top click
   const handleScrollToTop = () => {
-    if (internalScrollContainerRef.current) {
-      internalScrollContainerRef.current.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-      });
-    }
-
-    // If auto-scroll is enabled and editor callback is provided, scroll editor too
-    if (autoScrollEnabled && editorScrollToTop) {
-      editorScrollToTop();
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  // Handle sidebar navigation
   const handleSidebarNavigate = useCallback((headingId: string) => {
     const element = document.getElementById(headingId);
-    if (element && internalScrollContainerRef.current) {
-      const container = internalScrollContainerRef.current;
+    if (element && scrollContainerRef.current) {
+      const container = scrollContainerRef.current;
       const elementTop = element.getBoundingClientRect().top;
       const containerTop = container.getBoundingClientRect().top;
       const scrollTop = container.scrollTop;
-      const offset = elementTop - containerTop + scrollTop - 20; // 20px padding
-
-      container.scrollTo({
-        top: offset,
-        behavior: 'smooth'
-      });
-
+      const offset = elementTop - containerTop + scrollTop - 20;
+      container.scrollTo({ top: offset, behavior: 'smooth' });
       setActiveHeadingId(headingId);
     }
   }, []);
 
-  // Handle sidebar resize
-  const handleSidebarResizeStart = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsDraggingSidebar(true);
+  const handleSidebarResizeStart = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      setIsDraggingSidebar(true);
 
-    const startX = e.clientX;
-    const startWidth = sidebarWidth;
+      const startX = e.clientX;
+      const startWidth = sidebarWidth;
 
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      const deltaX = moveEvent.clientX - startX;
-      const newWidth = startWidth + deltaX;
-      if (onSidebarResize) {
-        onSidebarResize(newWidth);
-      }
-    };
+      const handleMouseMove = (moveEvent: MouseEvent) => {
+        const deltaX = moveEvent.clientX - startX;
+        const newWidth = startWidth + deltaX;
+        if (onSidebarResize) {
+          onSidebarResize(newWidth);
+        }
+      };
 
-    const handleMouseUp = () => {
-      setIsDraggingSidebar(false);
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
+      const handleMouseUp = () => {
+        setIsDraggingSidebar(false);
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
 
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-  }, [sidebarWidth, onSidebarResize]);
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    },
+    [sidebarWidth, onSidebarResize],
+  );
 
-  // Track active heading with Intersection Observer
+  // Track the active heading as user scrolls.
   useEffect(() => {
-    if (!internalScrollContainerRef.current || headings.length === 0) return;
+    if (!scrollContainerRef.current || headings.length === 0) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        // Find the first visible heading
         for (const entry of entries) {
           if (entry.isIntersecting) {
             const id = entry.target.getAttribute('id');
@@ -375,13 +336,12 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
         }
       },
       {
-        root: internalScrollContainerRef.current,
-        rootMargin: '-20% 0px -70% 0px', // Trigger when heading is in top 30% of viewport
+        root: scrollContainerRef.current,
+        rootMargin: '-20% 0px -70% 0px',
         threshold: 0,
-      }
+      },
     );
 
-    // Observe all heading elements
     headings.forEach((heading) => {
       const element = document.getElementById(heading.id);
       if (element) {
@@ -397,14 +357,25 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
   return (
     <div
       className={`viewer-with-sidebar theme-${theme}`}
-      style={{ display: 'flex', height: '100%', overflow: 'hidden', userSelect: isDraggingSidebar ? 'none' : 'auto' }}
+      style={{
+        display: 'flex',
+        height: '100%',
+        overflow: 'hidden',
+        userSelect: isDraggingSidebar ? 'none' : 'auto',
+      }}
       data-testid="viewer-screen"
     >
       {sidebarOpen && (
         <>
           <div
             className="sidebar-container"
-            style={{ width: `${sidebarWidth}px`, flexShrink: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+            style={{
+              width: `${sidebarWidth}px`,
+              flexShrink: 0,
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
           >
             <DocumentSidebar
               headings={headings}
@@ -415,17 +386,12 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
           <div
             className={`sidebar-divider ${isDraggingSidebar ? 'dragging' : ''}`}
             onMouseDown={handleSidebarResizeStart}
-            style={{
-              width: '4px',
-              cursor: 'col-resize',
-              flexShrink: 0,
-              position: 'relative',
-            }}
+            style={{ width: '4px', cursor: 'col-resize', flexShrink: 0, position: 'relative' }}
           />
         </>
       )}
       <div
-        ref={setScrollContainerRef}
+        ref={scrollContainerRef}
         className="viewer-content h-full overflow-auto"
         onScroll={handleScroll}
         style={{ flex: 1, position: 'relative' }}
@@ -433,7 +399,7 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
       >
         <div className="max-w-4xl mx-auto px-8 py-4">
           <div
-            ref={setContentRef}
+            ref={contentRef}
             className={`markdown-body prose dark:prose-invert max-w-none ${isWelcomeMessage ? 'welcome-message' : ''}`}
             data-testid="markdown-preview"
           />
@@ -458,7 +424,16 @@ export function Viewer({ content, theme, contentRef, scrollContainerRef, onScrol
             aria-label="Scroll to top"
             title="Scroll to top"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <line x1="12" y1="19" x2="12" y2="5" />
               <polyline points="5 12 12 5 19 12" />
             </svg>

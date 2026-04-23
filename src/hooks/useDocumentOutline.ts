@@ -35,9 +35,9 @@ export function useDocumentOutline(htmlContent: string): HeadingNode[] {
       const baseId = text
         .toLowerCase()
         .replace(/[^\w\s-]/g, '') // Remove non-word chars except spaces and hyphens
-        .replace(/\s+/g, '-')      // Replace spaces with hyphens
-        .replace(/-+/g, '-')       // Replace multiple hyphens with single hyphen
-        .replace(/^-|-$/g, '');    // Remove leading/trailing hyphens
+        .replace(/\s+/g, '-') // Replace spaces with hyphens
+        .replace(/-+/g, '-') // Replace multiple hyphens with single hyphen
+        .replace(/^-|-$/g, ''); // Remove leading/trailing hyphens
 
       // Handle duplicate headings by appending a counter
       const count = headingCounts.get(baseId) || 0;

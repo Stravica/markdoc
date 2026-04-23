@@ -1,12 +1,12 @@
 /* MarkDoc Amber Theme */
 
-[data-theme="amber"] {
+[data-theme='amber'] {
   background-color: #faf8f5;
   color: #1f1a15;
 }
 
 /* Theme CSS custom properties - AMBER Light */
-[data-theme="amber"] .markdown-body {
+[data-theme='amber'] .markdown-body {
   --md-accent: #d97706;
   --md-accent-hover: #b45309;
   --md-code-bg: #fef6ee;
@@ -25,40 +25,40 @@
   color: var(--md-text);
 }
 
-[data-theme="amber"] .markdown-body a {
+[data-theme='amber'] .markdown-body a {
   color: var(--md-accent);
 }
 
-[data-theme="amber"] .markdown-body a:hover {
+[data-theme='amber'] .markdown-body a:hover {
   color: var(--md-accent-hover);
 }
 
-[data-theme="amber"] .markdown-body h1 {
+[data-theme='amber'] .markdown-body h1 {
   color: var(--md-heading-primary);
 }
 
-[data-theme="amber"] .markdown-body h2,
-[data-theme="amber"] .markdown-body h3,
-[data-theme="amber"] .markdown-body h4,
-[data-theme="amber"] .markdown-body h5,
-[data-theme="amber"] .markdown-body h6 {
+[data-theme='amber'] .markdown-body h2,
+[data-theme='amber'] .markdown-body h3,
+[data-theme='amber'] .markdown-body h4,
+[data-theme='amber'] .markdown-body h5,
+[data-theme='amber'] .markdown-body h6 {
   color: var(--md-heading-secondary);
 }
 
-[data-theme="amber"] .markdown-body p {
+[data-theme='amber'] .markdown-body p {
   color: var(--md-text);
 }
 
-[data-theme="amber"] .markdown-body strong,
-[data-theme="amber"] .markdown-body b {
+[data-theme='amber'] .markdown-body strong,
+[data-theme='amber'] .markdown-body b {
   color: var(--md-strong);
 }
 
-[data-theme="amber"] .markdown-body code {
+[data-theme='amber'] .markdown-body code {
   background-color: var(--md-code-bg);
 }
 
-[data-theme="amber"] .markdown-body pre {
+[data-theme='amber'] .markdown-body pre {
   background-color: var(--md-code-bg);
 }
 
@@ -100,12 +100,12 @@
 
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
-  [data-theme="amber"] {
+  [data-theme='amber'] {
     background-color: #1c1917;
     color: #fef3e8;
   }
 
-  [data-theme="amber"] .markdown-body {
+  [data-theme='amber'] .markdown-body {
     --md-accent: #fbbf24;
     --md-accent-hover: #fcd34d;
     --md-code-bg: #292524;

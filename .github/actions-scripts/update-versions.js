@@ -18,9 +18,7 @@ const versionType = process.argv[2];
 const validVersionTypes = ['major', 'minor', 'patch'];
 
 if (!validVersionTypes.includes(versionType)) {
-  console.error(
-    `Invalid version type. Use one of: ${validVersionTypes.join(', ')}`
-  );
+  console.error(`Invalid version type. Use one of: ${validVersionTypes.join(', ')}`);
   process.exit(1);
 }
 
@@ -58,10 +56,7 @@ try {
 try {
   let cargoToml = fs.readFileSync(cargoTomlPath, 'utf8');
   // Replace version line in TOML file
-  cargoToml = cargoToml.replace(
-    /^version = ".*"$/m,
-    `version = "${newVersion}"`
-  );
+  cargoToml = cargoToml.replace(/^version = ".*"$/m, `version = "${newVersion}"`);
   fs.writeFileSync(cargoTomlPath, cargoToml);
   console.log(`Updated ${cargoTomlPath} to version ${newVersion}`);
 } catch (error) {

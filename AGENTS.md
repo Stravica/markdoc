@@ -7,4 +7,3 @@ It contains the canonical project notes, gotchas, and rules of engagement for th
 Direct link (from repo root): `CLAUDE.md`
 
 — A fellow agent
-

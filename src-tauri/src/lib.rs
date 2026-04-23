@@ -1,53 +1,65 @@
-mod document;
 mod export;
+mod window_registry;
 
-use document::{broadcast_document_update, broadcast_registry_state, Document, DocumentId, ManagedDocumentRegistry, WindowLabel};
-use serde::Serialize;
-use std::{collections::{HashMap, HashSet}, fs, path::Path, sync::{Arc, Mutex, atomic::AtomicBool}, time::UNIX_EPOCH};
-use tauri::{
-    menu::{MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder},
-    AppHandle, Emitter, Manager, State, Wry,
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashMap,
+    fs,
+    path::{Path, PathBuf},
+    sync::{atomic::AtomicBool, Arc, Mutex},
+    time::UNIX_EPOCH,
 };
+use tauri::{
+    menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder},
+    webview::WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, State, WebviewUrl, WindowEvent, Wry,
+};
+use window_registry::{ManagedWindowRegistry, OpenFileWindow};
 
-// State for storing files opened via "Open With" before frontend is ready
-// Also tracks processed files to prevent duplicates from multiple RunEvent::Opened calls
+// =============================================================================
+// State types
+// =============================================================================
+
+/// Files received via `RunEvent::Opened` or single-instance before the frontend
+/// has had a chance to listen. Drained by the frontend via
+/// `get_pending_opened_files` on startup.
 #[derive(Default)]
-struct OpenedFilesState {
-    pending_files: Mutex<Vec<String>>,
-    processed_files: Mutex<HashSet<String>>,
+struct PendingOpenedFiles(Mutex<Vec<String>>);
+
+/// Mirror of the frontend's `markdoc-recent-files` list. Populated via
+/// `refresh_menus` so the native Open Recent submenu stays in sync.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct RecentEntry {
+    path: String,
+    #[serde(default)]
+    title: Option<String>,
 }
 
+#[derive(Default)]
+struct RecentsState(Mutex<Vec<RecentEntry>>);
+
+/// Menu item handles retained so we can mutate dynamic submenus (Open Recent,
+/// Window list) on the main thread. Top-level `Menu::get()` can only search
+/// direct children so we keep explicit handles for everything we mutate.
 #[derive(Clone)]
 struct MenuHandles {
-    app_settings: MenuItem<Wry>,
-    file_close: MenuItem<Wry>,
-    file_save: MenuItem<Wry>,
-    file_save_as: MenuItem<Wry>,
-    file_export_html: MenuItem<Wry>,
-    file_export_pdf: MenuItem<Wry>,
-    toggle_mode: MenuItem<Wry>,
-    zoom_in: MenuItem<Wry>,
-    zoom_out: MenuItem<Wry>,
-    zoom_reset: MenuItem<Wry>,
-    theme_default: MenuItem<Wry>,
-    theme_cobalt: MenuItem<Wry>,
-    theme_sage: MenuItem<Wry>,
-    help_user_guide: MenuItem<Wry>,
     recent_files: Submenu<Wry>,
-    window_list: Submenu<Wry>,
-    app_menu: Submenu<Wry>,
-    file_menu: Submenu<Wry>,
-    edit_menu: Submenu<Wry>,
-    view_menu: Submenu<Wry>,
+    // The Window submenu's built-in separator index is fixed by setup(). We
+    // rebuild only the entries after it, so we need a handle to the submenu
+    // itself to append/remove dynamic items.
     window_menu: Submenu<Wry>,
-    help_menu: Submenu<Wry>,
 }
 
 #[derive(Default)]
 struct MenuState {
     handles: Option<MenuHandles>,
+    /// Map from dynamic menu item id → path for Open Recent items.
     recent_mapping: HashMap<String, String>,
+    /// Map from dynamic menu item id → window label for Window menu items.
     window_mapping: HashMap<String, String>,
+    /// Track how many dynamic items we've appended to the Window submenu so we
+    /// can slice them off when rebuilding.
+    window_dynamic_count: usize,
 }
 
 #[derive(Default)]
@@ -68,21 +80,36 @@ impl ExportState {
     }
 }
 
-// State for managing window close requests
-// Provides a Rust-side backup for window close handling, which is more reliable
-// on Windows than JavaScript-only handlers (addresses Tauri bugs #12334, #9504)
-#[derive(Default)]
-struct CloseRequestState {
-    // Track if a close request is being processed to prevent duplicate dialogs
-    in_progress: Mutex<bool>,
-}
-
 #[derive(Serialize)]
 struct VersionInfo {
     version: String,
     build_hash: String,
     full_version: String,
 }
+
+// =============================================================================
+// Path helpers
+// =============================================================================
+
+/// Canonicalise a path so registry lookups are consistent across symlinks,
+/// `..`, `~` and case-insensitive filesystems. Falls back to the input path
+/// when canonicalisation fails (e.g. the file does not exist on disk yet —
+/// which should not happen for opens, but we degrade gracefully).
+fn canonicalise(path: &str) -> PathBuf {
+    let p = PathBuf::from(path);
+    fs::canonicalize(&p).unwrap_or(p)
+}
+
+fn basename(path: &Path) -> String {
+    path.file_name()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| path.display().to_string())
+}
+
+// =============================================================================
+// Commands
+// =============================================================================
 
 #[tauri::command]
 fn get_app_version() -> VersionInfo {
@@ -97,525 +124,21 @@ fn get_app_version() -> VersionInfo {
     }
 }
 
-#[allow(non_snake_case)]
 #[tauri::command]
-fn update_menu_state(
-    app: AppHandle,
-    state: State<ManagedMenuState>,
-    itemId: String,
-    enabled: bool,
-) -> Result<(), String> {
-    let target = {
-        let guard = state
-            .0
-            .lock()
-            .map_err(|_| "Failed to lock menu state".to_string())?;
-        let handles = guard
-            .handles
-            .as_ref()
-            .ok_or_else(|| "Menu handles not initialised".to_string())?;
-        match itemId.as_str() {
-            "app_settings" => handles.app_settings.clone(),
-            "file_close" => handles.file_close.clone(),
-            "file_save" => handles.file_save.clone(),
-            "file_save_as" => handles.file_save_as.clone(),
-            "file_export_html" => handles.file_export_html.clone(),
-            "file_export_pdf" => handles.file_export_pdf.clone(),
-            "toggle_mode" => handles.toggle_mode.clone(),
-            "zoom_in" => handles.zoom_in.clone(),
-            "zoom_out" => handles.zoom_out.clone(),
-            "zoom_reset" => handles.zoom_reset.clone(),
-            "theme_default" => handles.theme_default.clone(),
-            "theme_cobalt" => handles.theme_cobalt.clone(),
-            "theme_sage" => handles.theme_sage.clone(),
-            "help_user_guide" => handles.help_user_guide.clone(),
-            _ => return Err(format!("Unknown menu item id {}", itemId)),
-        }
-    };
-
-    let (tx, rx) = std::sync::mpsc::channel();
-    app.run_on_main_thread(move || {
-        let result = target.set_enabled(enabled).map_err(|e| e.to_string());
-        let _ = tx.send(result);
-    })
-    .map_err(|e| e.to_string())?;
-
-    rx.recv().map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-fn update_recent_files_menu(
-    app: AppHandle,
-    state: State<ManagedMenuState>,
-    files: Vec<String>,
-) -> Result<(), String> {
-    let recent_submenu = {
-        let guard = state
-            .0
-            .lock()
-            .map_err(|_| "Failed to lock menu state".to_string())?;
-        let handles = guard
-            .handles
-            .as_ref()
-            .ok_or_else(|| "Menu handles not initialised".to_string())?;
-        handles.recent_files.clone()
-    };
-
-    let app_handle = app.clone();
-    let files_for_menu = files.clone();
-    let (tx, rx) = std::sync::mpsc::channel();
-    app.run_on_main_thread(move || {
-        let result = (|| -> Result<HashMap<String, String>, String> {
-            let existing_items = recent_submenu.items().map_err(|e| e.to_string())?;
-            for index in (0..existing_items.len()).rev() {
-                recent_submenu.remove_at(index).map_err(|e| e.to_string())?;
-            }
-
-            let mut mapping = HashMap::new();
-
-            if files_for_menu.is_empty() {
-                let placeholder = MenuItemBuilder::with_id("recent_placeholder", "No recent files")
-                    .enabled(false)
-                    .build(&app_handle)
-                    .map_err(|e| e.to_string())?;
-                recent_submenu
-                    .append(&placeholder)
-                    .map_err(|e| e.to_string())?;
-                recent_submenu
-                    .set_enabled(false)
-                    .map_err(|e| e.to_string())?;
-            } else {
-                recent_submenu
-                    .set_enabled(true)
-                    .map_err(|e| e.to_string())?;
-
-                for (index, file_path) in files_for_menu.iter().enumerate() {
-                    let item_id = format!("recent_file_{index}");
-                    let display_name = Path::new(file_path)
-                        .file_name()
-                        .and_then(|name| name.to_str())
-                        .map(|name| name.to_string())
-                        .unwrap_or_else(|| file_path.clone());
-
-                    let menu_item = MenuItemBuilder::with_id(&item_id, display_name)
-                        .build(&app_handle)
-                        .map_err(|e| e.to_string())?;
-
-                    recent_submenu
-                        .append(&menu_item)
-                        .map_err(|e| e.to_string())?;
-
-                    mapping.insert(item_id, file_path.clone());
-                }
-            }
-
-            Ok(mapping)
-        })();
-
-        let _ = tx.send(result);
-    })
-    .map_err(|e| e.to_string())?;
-
-    let mapping = rx.recv().map_err(|e| e.to_string())??;
-
-    {
-        let mut guard = state
-            .0
-            .lock()
-            .map_err(|_| "Failed to lock menu state".to_string())?;
-        guard.recent_mapping = mapping;
-    }
-
-    Ok(())
-}
-
-#[tauri::command]
-fn update_window_list_menu(
-    app: AppHandle,
-    state: State<ManagedMenuState>,
-    windows: Vec<(String, String)>, // Vec of (window_label, title)
-) -> Result<(), String> {
-    let window_list_submenu = {
-        let guard = state
-            .0
-            .lock()
-            .map_err(|_| "Failed to lock menu state".to_string())?;
-        let handles = guard
-            .handles
-            .as_ref()
-            .ok_or_else(|| "Menu handles not initialised".to_string())?;
-        handles.window_list.clone()
-    };
-
-    let app_handle = app.clone();
-    let windows_for_menu = windows.clone();
-    let (tx, rx) = std::sync::mpsc::channel();
-    app.run_on_main_thread(move || {
-        let result = (|| -> Result<HashMap<String, String>, String> {
-            let existing_items = window_list_submenu.items().map_err(|e| e.to_string())?;
-            for index in (0..existing_items.len()).rev() {
-                window_list_submenu.remove_at(index).map_err(|e| e.to_string())?;
-            }
-
-            let mut mapping = HashMap::new();
-
-            if windows_for_menu.is_empty() {
-                let placeholder = MenuItemBuilder::with_id("window_placeholder", "No open windows")
-                    .enabled(false)
-                    .build(&app_handle)
-                    .map_err(|e| e.to_string())?;
-                window_list_submenu
-                    .append(&placeholder)
-                    .map_err(|e| e.to_string())?;
-            } else {
-                for (index, (window_label, title)) in windows_for_menu.iter().enumerate() {
-                    let item_id = format!("window_{index}");
-
-                    let menu_item = MenuItemBuilder::with_id(&item_id, title)
-                        .build(&app_handle)
-                        .map_err(|e| e.to_string())?;
-
-                    window_list_submenu
-                        .append(&menu_item)
-                        .map_err(|e| e.to_string())?;
-
-                    mapping.insert(item_id, window_label.clone());
-                }
-            }
-
-            Ok(mapping)
-        })();
-
-        let _ = tx.send(result);
-    })
-    .map_err(|e| e.to_string())?;
-
-    let mapping = rx.recv().map_err(|e| e.to_string())??;
-
-    {
-        let mut guard = state
-            .0
-            .lock()
-            .map_err(|_| "Failed to lock menu state".to_string())?;
-        guard.window_mapping = mapping;
-    }
-
-    Ok(())
-}
-
-#[tauri::command]
-fn is_menu_ready(state: State<ManagedMenuState>) -> Result<bool, String> {
-    let guard = state
+fn get_pending_opened_files(state: State<PendingOpenedFiles>) -> Result<Vec<String>, String> {
+    let mut files = state
         .0
         .lock()
-        .map_err(|_| "Failed to lock menu state".to_string())?;
-    Ok(guard.handles.is_some())
-}
-
-#[tauri::command]
-fn set_edit_menu_visible(
-    app: AppHandle,
-    state: State<ManagedMenuState>,
-    visible: bool,
-) -> Result<(), String> {
-    let (app_submenu, file_submenu, edit_submenu, view_submenu, window_submenu, help_submenu) = {
-        let guard = state
-            .0
-            .lock()
-            .map_err(|_| "Failed to lock menu state".to_string())?;
-        let handles = guard
-            .handles
-            .as_ref()
-            .ok_or_else(|| "Menu handles not initialised".to_string())?;
-
-        (
-            handles.app_menu.clone(),
-            handles.file_menu.clone(),
-            handles.edit_menu.clone(),
-            handles.view_menu.clone(),
-            handles.window_menu.clone(),
-            handles.help_menu.clone(),
-        )
-    };
-
-    let app_clone = app.clone();
-    let (tx, rx) = std::sync::mpsc::channel();
-    app.run_on_main_thread(move || {
-        let result = (|| -> Result<(), String> {
-            let mut menu_builder = MenuBuilder::new(&app_clone);
-
-            // Add app menu (on macOS, first submenu becomes app menu)
-            menu_builder = menu_builder.item(&app_submenu);
-            menu_builder = menu_builder.item(&file_submenu);
-
-            if visible {
-                menu_builder = menu_builder.item(&edit_submenu);
-            }
-
-            menu_builder = menu_builder
-                .item(&view_submenu)
-                .item(&window_submenu)
-                .item(&help_submenu);
-
-            let menu = menu_builder.build().map_err(|e| e.to_string())?;
-            app_clone.set_menu(menu).map_err(|e| e.to_string())?;
-            Ok(())
-        })();
-        let _ = tx.send(result);
-    })
-    .map_err(|e| e.to_string())?;
-
-    rx.recv().map_err(|e| e.to_string())?
-}
-
-// ==================== DOCUMENT MANAGEMENT COMMANDS ====================
-
-#[tauri::command]
-fn create_document(
-    app: AppHandle,
-    state: State<ManagedDocumentRegistry>,
-    content: String,
-    file_path: Option<String>,
-) -> Result<DocumentId, String> {
-    let mut registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    let doc_id = registry.create_document(content, file_path)?;
-
-    // Broadcast updated state
-    broadcast_registry_state(&app, &registry);
-
-    Ok(doc_id)
-}
-
-#[tauri::command]
-fn get_document(
-    state: State<ManagedDocumentRegistry>,
-    doc_id: String,
-) -> Result<Document, String> {
-    let registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    registry
-        .get_document(&doc_id)
-        .cloned()
-        .ok_or_else(|| format!("Document {} not found", doc_id))
-}
-
-#[tauri::command]
-fn get_all_documents(state: State<ManagedDocumentRegistry>) -> Result<Vec<Document>, String> {
-    let registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    Ok(registry.get_main_window_documents())
-}
-
-#[tauri::command]
-fn get_active_document_id(state: State<ManagedDocumentRegistry>) -> Result<Option<String>, String> {
-    let registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    Ok(registry.get_active_document_id())
-}
-
-#[tauri::command]
-fn update_document_content(
-    app: AppHandle,
-    state: State<ManagedDocumentRegistry>,
-    doc_id: String,
-    content: String,
-) -> Result<(), String> {
-    let mut registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    registry.update_document(&doc_id, content)?;
-
-    // Broadcast update
-    if let Some(document) = registry.get_document(&doc_id) {
-        broadcast_document_update(&app, &doc_id, document);
-    }
-
-    Ok(())
-}
-
-#[tauri::command]
-fn mark_document_saved(
-    app: AppHandle,
-    state: State<ManagedDocumentRegistry>,
-    doc_id: String,
-    timestamp: i64,
-) -> Result<(), String> {
-    let mut registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    registry.mark_saved(&doc_id, timestamp)?;
-
-    // Broadcast update
-    if let Some(document) = registry.get_document(&doc_id) {
-        broadcast_document_update(&app, &doc_id, document);
-    }
-
-    Ok(())
-}
-
-#[tauri::command]
-fn update_document_file_path(
-    app: AppHandle,
-    state: State<ManagedDocumentRegistry>,
-    doc_id: String,
-    file_path: String,
-) -> Result<(), String> {
-    let mut registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    registry.update_file_path(&doc_id, file_path)?;
-
-    // Broadcast update
-    if let Some(document) = registry.get_document(&doc_id) {
-        broadcast_document_update(&app, &doc_id, document);
-    }
-
-    Ok(())
-}
-
-#[tauri::command]
-fn close_document(
-    app: AppHandle,
-    state: State<ManagedDocumentRegistry>,
-    doc_id: String,
-) -> Result<(), String> {
-    let mut registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    registry.close_document(&doc_id)?;
-
-    // Broadcast updated state
-    broadcast_registry_state(&app, &registry);
-
-    Ok(())
-}
-
-#[tauri::command]
-fn set_active_document(
-    app: AppHandle,
-    state: State<ManagedDocumentRegistry>,
-    doc_id: String,
-) -> Result<(), String> {
-    let mut registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    registry.set_active_document(&doc_id)?;
-
-    // Broadcast updated state
-    broadcast_registry_state(&app, &registry);
-
-    Ok(())
-}
-
-#[tauri::command]
-fn reorder_tabs(
-    app: AppHandle,
-    state: State<ManagedDocumentRegistry>,
-    from_index: usize,
-    to_index: usize,
-) -> Result<(), String> {
-    let mut registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    registry.reorder_tabs(from_index, to_index)?;
-
-    // Broadcast updated state
-    broadcast_registry_state(&app, &registry);
-
-    Ok(())
-}
-
-#[tauri::command]
-fn detach_document(
-    app: AppHandle,
-    state: State<ManagedDocumentRegistry>,
-    doc_id: String,
-    window_label: WindowLabel,
-) -> Result<(), String> {
-    let mut registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    registry.detach_document(&doc_id, window_label)?;
-
-    // Broadcast updated state
-    broadcast_registry_state(&app, &registry);
-
-    Ok(())
-}
-
-#[tauri::command]
-fn reattach_document(
-    app: AppHandle,
-    state: State<ManagedDocumentRegistry>,
-    doc_id: String,
-) -> Result<(), String> {
-    let window_label = {
-        let mut registry = state
-            .0
-            .lock()
-            .map_err(|_| "Failed to lock document registry".to_string())?;
-
-        let window_label = registry.reattach_document(&doc_id)?;
-
-        // Broadcast updated state
-        broadcast_registry_state(&app, &registry);
-
-        window_label
-    };
-
-    // Close the detached window if one was returned
-    if let Some(label) = window_label {
-        if let Some(window) = app.get_webview_window(&label) {
-            let _ = window.close();
-        }
-    }
-
-    Ok(())
-}
-
-#[tauri::command]
-fn get_detached_windows(
-    state: State<ManagedDocumentRegistry>,
-) -> Result<Vec<(String, String, String)>, String> {
-    let registry = state
-        .0
-        .lock()
-        .map_err(|_| "Failed to lock document registry".to_string())?;
-
-    Ok(registry.get_detached_windows())
+        .map_err(|_| "Failed to lock pending opened files".to_string())?;
+    let result = files.clone();
+    files.clear();
+    Ok(result)
 }
 
 #[tauri::command]
 fn get_file_modified_time(file_path: String) -> Result<i64, String> {
-    let metadata = fs::metadata(&file_path)
-        .map_err(|e| format!("Failed to read file metadata: {}", e))?;
+    let metadata =
+        fs::metadata(&file_path).map_err(|e| format!("Failed to read file metadata: {}", e))?;
 
     let modified_time = metadata
         .modified()
@@ -625,26 +148,91 @@ fn get_file_modified_time(file_path: String) -> Result<i64, String> {
         .duration_since(UNIX_EPOCH)
         .map_err(|e| format!("Failed to convert time: {}", e))?;
 
-    // Return as milliseconds (i64) to match JavaScript Date.now()
     Ok(duration.as_millis() as i64)
 }
 
+/// Read a UTF-8 text file into a string.
+///
+/// Exists alongside `@tauri-apps/plugin-fs`'s `readTextFile` because the
+/// plugin enforces capability-defined path globs which don't cover every
+/// place a user may pick from (hidden dirs, drives outside $HOME on macOS,
+/// etc.). The paths we hit this command with have already been
+/// user-authorised — either chosen via the native open dialog or supplied
+/// by the OS through a file association / "Open With" flow.
 #[tauri::command]
-fn get_pending_opened_files(state: State<OpenedFilesState>) -> Result<Vec<String>, String> {
-    let mut files = state
-        .pending_files
-        .lock()
-        .map_err(|_| "Failed to lock opened files state".to_string())?;
-
-    // Return and clear the stored files
-    let result = files.clone();
-    files.clear();
-    Ok(result)
+fn read_file_as_text(path: String) -> Result<String, String> {
+    fs::read_to_string(&path).map_err(|e| format!("Failed to read file: {}", e))
 }
 
-// ==================== END DOCUMENT MANAGEMENT COMMANDS ====================
+#[tauri::command]
+fn open_file_in_window(app: AppHandle, path: String) -> Result<String, String> {
+    open_file_in_window_internal(&app, &path)
+}
 
-// ==================== EXPORT COMMANDS ====================
+#[tauri::command]
+fn list_open_file_windows(
+    app: AppHandle,
+    state: State<ManagedWindowRegistry>,
+) -> Result<Vec<OpenFileWindow>, String> {
+    let registry = state
+        .0
+        .lock()
+        .map_err(|_| "Failed to lock window registry".to_string())?;
+
+    let mut out: Vec<OpenFileWindow> = registry
+        .list()
+        .into_iter()
+        .filter_map(|(label, path)| {
+            // Skip labels whose webview no longer exists (defensive; we also
+            // listen for WindowEvent::Destroyed to prune).
+            app.get_webview_window(&label)?;
+            let title = basename(&path);
+            Some(OpenFileWindow {
+                label,
+                path: path.display().to_string(),
+                title,
+            })
+        })
+        .collect();
+
+    out.sort_by(|a, b| {
+        // Keep `main` first, then natural label order.
+        if a.label == "main" {
+            std::cmp::Ordering::Less
+        } else if b.label == "main" {
+            std::cmp::Ordering::Greater
+        } else {
+            a.label.cmp(&b.label)
+        }
+    });
+
+    Ok(out)
+}
+
+#[tauri::command]
+fn close_file_window(app: AppHandle, label: String) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(&label) {
+        window.destroy().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn refresh_menus(
+    app: AppHandle,
+    recents_state: State<RecentsState>,
+    recents: Vec<RecentEntry>,
+) -> Result<(), String> {
+    {
+        let mut guard = recents_state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock recents state".to_string())?;
+        *guard = recents;
+    }
+    rebuild_recent_files_menu(&app)?;
+    Ok(())
+}
 
 #[tauri::command]
 async fn export_html_command(
@@ -654,28 +242,25 @@ async fn export_html_command(
     title: String,
     theme_css: HashMap<String, String>,
 ) -> Result<String, String> {
-    // Validate inputs
     if content.is_empty() {
         return Err("Content cannot be empty".to_string());
     }
 
-    // Validate theme
     let valid_theme = match theme.as_str() {
         "default" | "cobalt" | "sage" | "amber" | "slate" => &theme,
         _ => "default",
     };
 
-    // Validate that all required CSS files were provided
-    if !theme_css.contains_key("base") ||
-       !theme_css.contains_key("default") ||
-       !theme_css.contains_key("cobalt") ||
-       !theme_css.contains_key("sage") ||
-       !theme_css.contains_key("amber") ||
-       !theme_css.contains_key("slate") {
+    if !theme_css.contains_key("base")
+        || !theme_css.contains_key("default")
+        || !theme_css.contains_key("cobalt")
+        || !theme_css.contains_key("sage")
+        || !theme_css.contains_key("amber")
+        || !theme_css.contains_key("slate")
+    {
         return Err("Missing required theme CSS files".to_string());
     }
 
-    // Generate HTML
     export::export_html(&content, valid_theme, &title, theme_css)
         .map_err(|e| format!("Export failed: {}", e))
 }
@@ -687,7 +272,6 @@ async fn export_pdf_command(
     rendered_html: String,
     output_path: String,
 ) -> Result<(), String> {
-    // Check if export already in progress
     {
         let mut in_progress = state
             .in_progress
@@ -701,7 +285,6 @@ async fn export_pdf_command(
         *in_progress = true;
     }
 
-    // Create cancel token
     let cancel_token = Arc::new(AtomicBool::new(false));
     {
         let mut token = state
@@ -714,7 +297,6 @@ async fn export_pdf_command(
     let app_clone = app.clone();
     let state_clone = state.inner().clone();
 
-    // Spawn async task
     tauri::async_runtime::spawn(async move {
         let result = export::export_pdf_from_html(
             &rendered_html,
@@ -723,7 +305,6 @@ async fn export_pdf_command(
             cancel_token,
         );
 
-        // Clear in_progress flag
         {
             if let Ok(mut in_progress) = state_clone.in_progress.lock() {
                 *in_progress = false;
@@ -733,13 +314,9 @@ async fn export_pdf_command(
             }
         }
 
-        // Emit result
         match result {
             Ok(_) => {
-                let _ = app_clone.emit(
-                    "export://complete",
-                    (),
-                );
+                let _ = app_clone.emit("export://complete", ());
             }
             Err(e) => {
                 if e.contains("cancelled") {
@@ -769,83 +346,665 @@ fn cancel_export(state: State<ExportState>) -> Result<(), String> {
     }
 }
 
-// ==================== END EXPORT COMMANDS ====================
+// =============================================================================
+// Routing helper: open_file_in_window
+// =============================================================================
 
-// ==================== WINDOW CLOSE COMMANDS ====================
+#[derive(Clone, Serialize)]
+struct OpenPathPayload {
+    path: String,
+    title: String,
+}
 
-#[tauri::command]
-fn respond_to_close_request(
-    app: AppHandle,
-    state: State<CloseRequestState>,
-    window_label: String,
-    should_close: bool,
-) -> Result<(), String> {
-    // Reset in_progress flag
-    {
-        let mut in_progress = state
-            .in_progress
+fn open_file_in_window_internal(app: &AppHandle, raw_path: &str) -> Result<String, String> {
+    let canonical = canonicalise(raw_path);
+    let canonical_str = canonical.display().to_string();
+    let title = basename(&canonical);
+
+    // 1. If the file is already registered, focus the owning window and return.
+    let existing_label = {
+        let registry_state = app.state::<ManagedWindowRegistry>();
+        let guard = registry_state
+            .0
             .lock()
-            .map_err(|_| "Failed to lock close request state".to_string())?;
-        *in_progress = false;
+            .map_err(|_| "Failed to lock window registry".to_string())?;
+        guard.lookup_by_path(&canonical).map(|s| s.to_string())
+    };
+
+    if let Some(label) = existing_label {
+        if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.show();
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+            return Ok(label);
+        }
+        // Stale entry — release and fall through to re-route.
+        if let Ok(mut reg) = app.state::<ManagedWindowRegistry>().0.lock() {
+            reg.release_label(&label);
+        }
     }
 
-    // If user confirmed close, destroy the window
-    if should_close {
-        if let Some(window) = app.get_webview_window(&window_label) {
-            window.destroy().map_err(|e| e.to_string())?;
+    // 2. Decide whether to claim `main` or allocate a new viewer window.
+    let main_exists = app.get_webview_window("main").is_some();
+    let main_is_welcome = main_exists && {
+        let registry_state = app.state::<ManagedWindowRegistry>();
+        let guard = registry_state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock window registry".to_string())?;
+        guard.lookup_by_label("main").is_none()
+    };
+
+    if main_exists && main_is_welcome {
+        let label = "main".to_string();
+        {
+            let registry_state = app.state::<ManagedWindowRegistry>();
+            let mut guard = registry_state
+                .0
+                .lock()
+                .map_err(|_| "Failed to lock window registry".to_string())?;
+            guard.register(label.clone(), canonical.clone());
         }
+
+        if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.emit(
+                "viewer://open-path",
+                OpenPathPayload {
+                    path: canonical_str.clone(),
+                    title,
+                },
+            );
+            let _ = window.show();
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+
+        rebuild_window_list_menu(app)?;
+        return Ok(label);
+    }
+
+    // 3. Spawn a fresh viewer window.
+    let label = {
+        let registry_state = app.state::<ManagedWindowRegistry>();
+        let mut guard = registry_state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock window registry".to_string())?;
+        let label = guard.next_viewer_label();
+        guard.register(label.clone(), canonical.clone());
+        label
+    };
+
+    let encoded = urlencoding::encode(&canonical_str).to_string();
+    let url_path = format!("/?path={}", encoded);
+    let label_clone = label.clone();
+    let title_clone = title.clone();
+    let app_clone = app.clone();
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let result = (|| -> Result<(), String> {
+            let builder = WebviewWindowBuilder::new(
+                &app_clone,
+                &label_clone,
+                WebviewUrl::App(url_path.into()),
+            )
+            .title(&title_clone)
+            .inner_size(1000.0, 800.0)
+            .min_inner_size(600.0, 400.0)
+            .decorations(true)
+            .resizable(true)
+            .center();
+
+            let window = builder.build().map_err(|e| e.to_string())?;
+            attach_window_event_listeners(&app_clone, &window);
+            Ok(())
+        })();
+        let _ = tx.send(result);
+    })
+    .map_err(|e| e.to_string())?;
+
+    rx.recv().map_err(|e| e.to_string())??;
+
+    rebuild_window_list_menu(app)?;
+
+    Ok(label)
+}
+
+// =============================================================================
+// Menu construction and dynamic submenus
+// =============================================================================
+
+fn build_menu(app: &AppHandle) -> tauri::Result<()> {
+    // ---- FILE menu ----
+    let file_open = MenuItemBuilder::with_id("file_open", "Open...")
+        .accelerator("CmdOrCtrl+O")
+        .build(app)?;
+
+    let recent_placeholder = MenuItemBuilder::with_id("recent_placeholder", "No Recent Files")
+        .enabled(false)
+        .build(app)?;
+    let recent_files_submenu = SubmenuBuilder::with_id(app, "recent_files", "Open Recent")
+        .item(&recent_placeholder)
+        .build()?;
+
+    let file_close = MenuItemBuilder::with_id("file_close", "Close Window")
+        .accelerator("CmdOrCtrl+W")
+        .build(app)?;
+
+    let export_html = MenuItemBuilder::with_id("file_export_html", "Export HTML...")
+        .accelerator("CmdOrCtrl+Shift+H")
+        .build(app)?;
+    let export_pdf = MenuItemBuilder::with_id("file_export_pdf", "Export PDF...")
+        .accelerator("CmdOrCtrl+Shift+P")
+        .build(app)?;
+    let export_submenu = SubmenuBuilder::with_id(app, "export", "Export")
+        .item(&export_html)
+        .item(&export_pdf)
+        .build()?;
+
+    let file_submenu = SubmenuBuilder::new(app, "File")
+        .item(&file_open)
+        .item(&recent_files_submenu)
+        .item(&file_close)
+        .separator()
+        .item(&export_submenu)
+        .build()?;
+
+    // ---- EDIT menu (minimal, viewer-appropriate) ----
+    let edit_submenu = SubmenuBuilder::new(app, "Edit")
+        .item(&PredefinedMenuItem::copy(app, None)?)
+        .item(&PredefinedMenuItem::select_all(app, None)?)
+        .build()?;
+
+    // ---- VIEW menu ----
+    let zoom_in = MenuItemBuilder::with_id("zoom_in", "Zoom In")
+        .accelerator("CmdOrCtrl+=")
+        .build(app)?;
+    let zoom_out = MenuItemBuilder::with_id("zoom_out", "Zoom Out")
+        .accelerator("CmdOrCtrl+-")
+        .build(app)?;
+    let zoom_reset = MenuItemBuilder::with_id("zoom_reset", "Actual Size")
+        .accelerator("CmdOrCtrl+0")
+        .build(app)?;
+
+    let theme_default = MenuItemBuilder::with_id("theme_default", "Default").build(app)?;
+    let theme_cobalt = MenuItemBuilder::with_id("theme_cobalt", "Cobalt").build(app)?;
+    let theme_sage = MenuItemBuilder::with_id("theme_sage", "Sage").build(app)?;
+    let theme_amber = MenuItemBuilder::with_id("theme_amber", "Amber").build(app)?;
+    let theme_slate = MenuItemBuilder::with_id("theme_slate", "Slate").build(app)?;
+    let theme_submenu = SubmenuBuilder::with_id(app, "theme", "Theme")
+        .item(&theme_default)
+        .item(&theme_cobalt)
+        .item(&theme_sage)
+        .item(&theme_amber)
+        .item(&theme_slate)
+        .build()?;
+
+    let toggle_sidebar = MenuItemBuilder::with_id("toggle_sidebar", "Toggle Sidebar")
+        .accelerator("CmdOrCtrl+\\")
+        .build(app)?;
+    let toggle_autosize =
+        MenuItemBuilder::with_id("toggle_autosize", "Toggle Auto-resize").build(app)?;
+
+    let view_submenu = SubmenuBuilder::new(app, "View")
+        .item(&zoom_in)
+        .item(&zoom_out)
+        .item(&zoom_reset)
+        .separator()
+        .item(&theme_submenu)
+        .separator()
+        .item(&toggle_sidebar)
+        .item(&toggle_autosize)
+        .build()?;
+
+    // ---- WINDOW menu ----
+    // NOTE: "Bring All to Front" is not exposed as a predefined item in tauri
+    // 2.8.5 (landed in muda but not re-exported yet). We rely on the dynamic
+    // window list below for per-window focus instead.
+    let window_submenu = SubmenuBuilder::new(app, "Window")
+        .item(&PredefinedMenuItem::minimize(app, None)?)
+        .item(&PredefinedMenuItem::maximize(app, None)?)
+        .separator()
+        .build()?;
+    // Reserve the separator index: dynamic window items go after it. We track
+    // the count so we can rebuild by removing only the tail.
+    // (Nothing to append yet — populated via rebuild_window_list_menu.)
+
+    // ---- HELP menu ----
+    let help_user_guide = MenuItemBuilder::with_id("help_user_guide", "User Guide").build(app)?;
+    let help_submenu = SubmenuBuilder::new(app, "Help")
+        .item(&help_user_guide)
+        .build()?;
+
+    // ---- APP menu (macOS: first submenu becomes app menu) ----
+    #[cfg(target_os = "macos")]
+    let app_submenu = SubmenuBuilder::new(app, "MarkDoc")
+        .item(&PredefinedMenuItem::about(
+            app,
+            None,
+            Some(tauri::menu::AboutMetadata {
+                name: Some("MarkDoc".to_string()),
+                version: Some({
+                    let version = env!("CARGO_PKG_VERSION");
+                    let git_hash = option_env!("GIT_COMMIT_HASH").unwrap_or("unknown");
+                    format!("{} (build {})", version, git_hash)
+                }),
+                copyright: Some("Copyright © 2025 Stravica".to_string()),
+                ..Default::default()
+            }),
+        )?)
+        .separator()
+        .item(&PredefinedMenuItem::services(app, None)?)
+        .separator()
+        .item(&PredefinedMenuItem::hide(app, None)?)
+        .item(&PredefinedMenuItem::hide_others(app, None)?)
+        .item(&PredefinedMenuItem::show_all(app, None)?)
+        .separator()
+        .item(&PredefinedMenuItem::quit(app, None)?)
+        .build()?;
+
+    #[cfg(target_os = "macos")]
+    let menu = MenuBuilder::new(app)
+        .item(&app_submenu)
+        .item(&file_submenu)
+        .item(&edit_submenu)
+        .item(&view_submenu)
+        .item(&window_submenu)
+        .item(&help_submenu)
+        .build()?;
+
+    #[cfg(not(target_os = "macos"))]
+    let menu = MenuBuilder::new(app)
+        .item(&file_submenu)
+        .item(&edit_submenu)
+        .item(&view_submenu)
+        .item(&window_submenu)
+        .item(&help_submenu)
+        .build()?;
+
+    app.set_menu(menu)?;
+
+    // Record handles for later dynamic rebuilds.
+    {
+        let menu_state = app.state::<ManagedMenuState>();
+        let mut guard = menu_state.0.lock().expect("menu state lock poisoned");
+        guard.handles = Some(MenuHandles {
+            recent_files: recent_files_submenu,
+            window_menu: window_submenu,
+        });
+        guard.recent_mapping.clear();
+        guard.window_mapping.clear();
+        guard.window_dynamic_count = 0;
     }
 
     Ok(())
 }
 
-// ==================== END WINDOW CLOSE COMMANDS ====================
+fn rebuild_recent_files_menu(app: &AppHandle) -> Result<(), String> {
+    let (recent_submenu, entries) = {
+        let menu_state = app.state::<ManagedMenuState>();
+        let guard = menu_state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock menu state".to_string())?;
+        let handles = guard
+            .handles
+            .as_ref()
+            .ok_or_else(|| "Menu handles not initialised".to_string())?
+            .clone();
+
+        let recents_state = app.state::<RecentsState>();
+        let recents_guard = recents_state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock recents state".to_string())?;
+        (handles.recent_files, recents_guard.clone())
+    };
+
+    let app_handle = app.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let result = (|| -> Result<HashMap<String, String>, String> {
+            let existing = recent_submenu.items().map_err(|e| e.to_string())?;
+            for index in (0..existing.len()).rev() {
+                recent_submenu.remove_at(index).map_err(|e| e.to_string())?;
+            }
+
+            let mut mapping = HashMap::new();
+
+            if entries.is_empty() {
+                let placeholder = MenuItemBuilder::with_id("recent_placeholder", "No Recent Files")
+                    .enabled(false)
+                    .build(&app_handle)
+                    .map_err(|e| e.to_string())?;
+                recent_submenu
+                    .append(&placeholder)
+                    .map_err(|e| e.to_string())?;
+            } else {
+                for (index, entry) in entries.iter().take(20).enumerate() {
+                    let item_id = format!("recent_file_{}", index);
+                    let display = entry.title.clone().unwrap_or_else(|| {
+                        Path::new(&entry.path)
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .map(|s| s.to_string())
+                            .unwrap_or_else(|| entry.path.clone())
+                    });
+
+                    let item = MenuItemBuilder::with_id(&item_id, display)
+                        .build(&app_handle)
+                        .map_err(|e| e.to_string())?;
+                    recent_submenu.append(&item).map_err(|e| e.to_string())?;
+                    mapping.insert(item_id, entry.path.clone());
+                }
+
+                let separator =
+                    PredefinedMenuItem::separator(&app_handle).map_err(|e| e.to_string())?;
+                recent_submenu
+                    .append(&separator)
+                    .map_err(|e| e.to_string())?;
+
+                let clear = MenuItemBuilder::with_id("recent_clear", "Clear Recent")
+                    .build(&app_handle)
+                    .map_err(|e| e.to_string())?;
+                recent_submenu.append(&clear).map_err(|e| e.to_string())?;
+            }
+
+            Ok(mapping)
+        })();
+        let _ = tx.send(result);
+    })
+    .map_err(|e| e.to_string())?;
+
+    let mapping = rx.recv().map_err(|e| e.to_string())??;
+
+    {
+        let menu_state = app.state::<ManagedMenuState>();
+        let mut guard = menu_state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock menu state".to_string())?;
+        guard.recent_mapping = mapping;
+    }
+
+    Ok(())
+}
+
+fn rebuild_window_list_menu(app: &AppHandle) -> Result<(), String> {
+    let (window_menu, previous_count) = {
+        let menu_state = app.state::<ManagedMenuState>();
+        let guard = menu_state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock menu state".to_string())?;
+        let handles = guard
+            .handles
+            .as_ref()
+            .ok_or_else(|| "Menu handles not initialised".to_string())?
+            .clone();
+        (handles.window_menu, guard.window_dynamic_count)
+    };
+
+    // Snapshot the registry → viewable list.
+    let windows: Vec<(String, PathBuf)> = {
+        let registry_state = app.state::<ManagedWindowRegistry>();
+        let guard = registry_state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock window registry".to_string())?;
+        let mut entries = guard.list();
+        entries.sort_by(|a, b| {
+            if a.0 == "main" {
+                std::cmp::Ordering::Less
+            } else if b.0 == "main" {
+                std::cmp::Ordering::Greater
+            } else {
+                a.0.cmp(&b.0)
+            }
+        });
+        entries
+    };
+
+    let app_handle = app.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let result = (|| -> Result<(HashMap<String, String>, usize), String> {
+            // Remove the previous dynamic items (they live at the tail of the
+            // submenu, after the static Minimize/Maximize/separator prefix).
+            for _ in 0..previous_count {
+                let len = window_menu.items().map_err(|e| e.to_string())?.len();
+                if len == 0 {
+                    break;
+                }
+                window_menu.remove_at(len - 1).map_err(|e| e.to_string())?;
+            }
+
+            let mut mapping = HashMap::new();
+            let mut appended = 0usize;
+
+            if windows.is_empty() {
+                let placeholder = MenuItemBuilder::with_id("window_placeholder", "No Open Windows")
+                    .enabled(false)
+                    .build(&app_handle)
+                    .map_err(|e| e.to_string())?;
+                window_menu
+                    .append(&placeholder)
+                    .map_err(|e| e.to_string())?;
+                appended = 1;
+            } else {
+                for (index, (label, path)) in windows.iter().enumerate() {
+                    let item_id = format!("window_entry_{}", index);
+                    let title = Path::new(path)
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| path.display().to_string());
+
+                    let item = MenuItemBuilder::with_id(&item_id, title)
+                        .build(&app_handle)
+                        .map_err(|e| e.to_string())?;
+                    window_menu.append(&item).map_err(|e| e.to_string())?;
+                    mapping.insert(item_id, label.clone());
+                    appended += 1;
+                }
+            }
+
+            Ok((mapping, appended))
+        })();
+        let _ = tx.send(result);
+    })
+    .map_err(|e| e.to_string())?;
+
+    let (mapping, appended) = rx.recv().map_err(|e| e.to_string())??;
+
+    {
+        let menu_state = app.state::<ManagedMenuState>();
+        let mut guard = menu_state
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock menu state".to_string())?;
+        guard.window_mapping = mapping;
+        guard.window_dynamic_count = appended;
+    }
+
+    Ok(())
+}
+
+// =============================================================================
+// Window lifecycle wiring
+// =============================================================================
+
+fn attach_window_event_listeners(app: &AppHandle, window: &tauri::WebviewWindow) {
+    let app_handle = app.clone();
+    let label = window.label().to_string();
+    window.on_window_event(move |event| {
+        if let WindowEvent::Destroyed = event {
+            // Release the registry entry and rebuild the Window menu.
+            if let Ok(mut guard) = app_handle.state::<ManagedWindowRegistry>().0.lock() {
+                guard.release_label(&label);
+            }
+            let rebuild_app = app_handle.clone();
+            let label_for_thread = label.clone();
+            let _ = app_handle.run_on_main_thread(move || {
+                let _ = rebuild_window_list_menu(&rebuild_app);
+                let _ = rebuild_app.emit(
+                    "window://closed",
+                    serde_json::json!({ "label": label_for_thread }),
+                );
+            });
+        }
+    });
+}
+
+// =============================================================================
+// Menu event routing
+// =============================================================================
+
+fn emit_to_focused<S: Serialize + Clone>(app: &AppHandle, event: &str, payload: S) {
+    if let Some(window) =
+        app.webview_windows()
+            .into_iter()
+            .find_map(|(_, w)| match w.is_focused() {
+                Ok(true) => Some(w),
+                _ => None,
+            })
+    {
+        let _ = window.emit(event, payload);
+        return;
+    }
+    // Fallback: broadcast so at least something handles it.
+    let _ = app.emit(event, payload);
+}
+
+fn handle_menu_event(app: &AppHandle, menu_id: &str) {
+    match menu_id {
+        // ----- File -----
+        "file_open" => {
+            let _ = app.emit("menu://file/open", ());
+        }
+        "file_close" => {
+            emit_to_focused(app, "menu://file/close-window", ());
+        }
+        "file_export_html" => {
+            emit_to_focused(app, "menu://file/export-html", ());
+        }
+        "file_export_pdf" => {
+            emit_to_focused(app, "menu://file/export-pdf", ());
+        }
+        "recent_clear" => {
+            let _ = app.emit("menu://file/clear-recent", ());
+        }
+        // ----- View -----
+        "zoom_in" => emit_to_focused(app, "menu://view/zoom-in", ()),
+        "zoom_out" => emit_to_focused(app, "menu://view/zoom-out", ()),
+        "zoom_reset" => emit_to_focused(app, "menu://view/zoom-reset", ()),
+        "toggle_sidebar" => emit_to_focused(app, "menu://view/toggle-sidebar", ()),
+        "toggle_autosize" => emit_to_focused(app, "menu://view/toggle-autosize", ()),
+        "theme_default" => emit_to_focused(app, "menu://view/theme", "default"),
+        "theme_cobalt" => emit_to_focused(app, "menu://view/theme", "cobalt"),
+        "theme_sage" => emit_to_focused(app, "menu://view/theme", "sage"),
+        "theme_amber" => emit_to_focused(app, "menu://view/theme", "amber"),
+        "theme_slate" => emit_to_focused(app, "menu://view/theme", "slate"),
+        // ----- Help -----
+        "help_user_guide" => {
+            let _ = app.emit("menu://help/user-guide", ());
+        }
+        // ----- Dynamic: Recent -----
+        _ if menu_id.starts_with("recent_file_") => {
+            let path = app
+                .state::<ManagedMenuState>()
+                .0
+                .lock()
+                .ok()
+                .and_then(|state| state.recent_mapping.get(menu_id).cloned());
+            if let Some(path) = path {
+                let app_for_open = app.clone();
+                let path_for_open = path.clone();
+                // Routing must hit the main thread for webview creation.
+                let _ = app.run_on_main_thread(move || {
+                    if let Err(e) = open_file_in_window_internal(&app_for_open, &path_for_open) {
+                        eprintln!("[MarkDoc] open-recent routing failed: {}", e);
+                    }
+                });
+            }
+        }
+        // ----- Dynamic: Window list -----
+        _ if menu_id.starts_with("window_entry_") => {
+            let label = app
+                .state::<ManagedMenuState>()
+                .0
+                .lock()
+                .ok()
+                .and_then(|state| state.window_mapping.get(menu_id).cloned());
+            if let Some(label) = label {
+                if let Some(window) = app.get_webview_window(&label) {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+// =============================================================================
+// Entry point
+// =============================================================================
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(ManagedMenuState::default())
-        .manage(ManagedDocumentRegistry::new())
+        .manage(ManagedWindowRegistry::new())
         .manage(ExportState::new())
-        .manage(CloseRequestState::default())
-        .manage(OpenedFilesState::default())
-        // Single-instance plugin: Ensures only one app instance runs at a time.
-        // When user tries to open files while app is already running, this
-        // callback is triggered. It emits file://open-request to the frontend,
-        // which uses the centralized file opening utility to ensure:
-        // 1. No duplicate tabs are created
-        // 2. Files are ALWAYS opened in the main window (never detached)
-        // 3. Proper interaction with existing tabs and session state
+        .manage(PendingOpenedFiles::default())
+        .manage(RecentsState::default())
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            // When a second instance is attempted, focus the main window
-            println!("[Tauri] Single-instance callback triggered with {} args", args.len());
-            for (i, arg) in args.iter().enumerate() {
-                println!("[Tauri] arg[{}]: {}", i, arg);
+            // Second-instance hand-off: parse any file paths out of argv and route
+            // each through open_file_in_window. The first arg is the executable.
+            let file_paths: Vec<String> = args
+                .iter()
+                .skip(1)
+                .filter(|arg| {
+                    if arg.starts_with('-') {
+                        return false;
+                    }
+                    let p = Path::new(arg);
+                    let has_md_ext = p
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .map(|e| matches!(e.to_ascii_lowercase().as_str(), "md" | "markdown"))
+                        .unwrap_or(false);
+                    has_md_ext || p.is_file()
+                })
+                .cloned()
+                .collect();
+
+            if file_paths.is_empty() {
+                // Nothing to route — just focus the main window if we have one.
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+                return;
+            }
+
+            // Stash + nudge. Frontend drains pending-files on mount AND on
+            // `file://open-request`, which makes delivery robust to listener
+            // timing (see the RunEvent::Opened handler for the same pattern).
+            if let Ok(mut guard) = app.state::<PendingOpenedFiles>().0.lock() {
+                guard.extend(file_paths);
             }
 
             if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
                 let _ = window.set_focus();
-
-                // Extract file paths from command-line args
-                // On macOS/Windows, file paths come via args when double-clicking
-                let file_paths: Vec<String> = args.iter()
-                    .filter(|arg| {
-                        // Filter for file paths (skip app executable and flags)
-                        !arg.starts_with('-') &&
-                        (arg.ends_with(".md") || arg.ends_with(".markdown") || arg.ends_with(".txt"))
-                    })
-                    .map(|s| s.clone())
-                    .collect();
-
-                println!("[Tauri] Filtered {} file paths from args", file_paths.len());
-
-                // If we have file paths, emit event to frontend
-                // Frontend will use centralized file opening utility to handle them
-                if !file_paths.is_empty() {
-                    println!("[Tauri] Emitting file://open-request from single-instance with {} paths", file_paths.len());
-                    let _ = window.emit("file://open-request", file_paths);
-                }
             }
+            let _ = app.emit("file://open-request", ());
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -853,369 +1012,34 @@ pub fn run() {
         .plugin(tauri_plugin_os::init())
         .invoke_handler(tauri::generate_handler![
             get_app_version,
-            update_menu_state,
-            update_recent_files_menu,
-            update_window_list_menu,
-            is_menu_ready,
-            set_edit_menu_visible,
-            create_document,
-            get_document,
-            get_all_documents,
-            get_active_document_id,
-            update_document_content,
-            mark_document_saved,
-            update_document_file_path,
-            close_document,
-            set_active_document,
-            reorder_tabs,
-            detach_document,
-            reattach_document,
-            get_detached_windows,
-            get_file_modified_time,
             get_pending_opened_files,
+            get_file_modified_time,
+            read_file_as_text,
+            open_file_in_window,
+            list_open_file_windows,
+            close_file_window,
+            refresh_menus,
             export_html_command,
             export_pdf_command,
             cancel_export,
-            respond_to_close_request
         ])
         .setup(|app| {
-            // MENU ITEMS
+            let app_handle = app.handle().clone();
 
-            // Settings (disabled for now, will be implemented in future release)
-            let app_settings = MenuItemBuilder::with_id("app_settings", "Settings...")
-                .accelerator("CmdOrCtrl+,")
-                .enabled(false)
-                .build(app)?;
+            // Build native menus.
+            build_menu(&app_handle)?;
+            rebuild_recent_files_menu(&app_handle).ok();
+            rebuild_window_list_menu(&app_handle).ok();
 
-            // FILE menu items
-            let file_new = MenuItemBuilder::with_id("file_new", "New")
-                .accelerator("CmdOrCtrl+N")
-                .build(app)?;
-            let file_open = MenuItemBuilder::with_id("file_open", "Open...")
-                .accelerator("CmdOrCtrl+O")
-                .build(app)?;
-            let file_close = MenuItemBuilder::with_id("file_close", "Close")
-                .accelerator("CmdOrCtrl+W")
-                .enabled(false)
-                .build(app)?;
-            let file_save = MenuItemBuilder::with_id("file_save", "Save")
-                .accelerator("CmdOrCtrl+S")
-                .enabled(false)
-                .build(app)?;
-            let file_save_as = MenuItemBuilder::with_id("file_save_as", "Save As...")
-                .accelerator("CmdOrCtrl+Shift+S")
-                .enabled(false)
-                .build(app)?;
-
-            // Export menu items
-            let file_export_html = MenuItemBuilder::with_id("file_export_html", "HTML...")
-                .accelerator("CmdOrCtrl+Shift+H")
-                .enabled(false)
-                .build(app)?;
-            let file_export_pdf = MenuItemBuilder::with_id("file_export_pdf", "PDF...")
-                .accelerator("CmdOrCtrl+Shift+P")
-                .enabled(false)
-                .build(app)?;
-
-            // VIEW menu items
-            let toggle_mode = MenuItemBuilder::with_id("toggle_mode", "Toggle Edit/View Mode")
-                .accelerator("CmdOrCtrl+E")
-                .enabled(false)
-                .build(app)?;
-            let zoom_in = MenuItemBuilder::with_id("zoom_in", "Zoom In")
-                .accelerator("CmdOrCtrl+Plus")
-                .enabled(false)
-                .build(app)?;
-            let zoom_out = MenuItemBuilder::with_id("zoom_out", "Zoom Out")
-                .accelerator("CmdOrCtrl+Minus")
-                .enabled(false)
-                .build(app)?;
-            let zoom_reset = MenuItemBuilder::with_id("zoom_reset", "Actual Size")
-                .accelerator("CmdOrCtrl+0")
-                .enabled(false)
-                .build(app)?;
-
-            // Theme menu items
-            let theme_default = MenuItemBuilder::with_id("theme_default", "Default")
-                .build(app)?;
-            let theme_cobalt = MenuItemBuilder::with_id("theme_cobalt", "Cobalt")
-                .build(app)?;
-            let theme_sage = MenuItemBuilder::with_id("theme_sage", "Sage")
-                .build(app)?;
-
-            // HELP menu items
-            let help_user_guide = MenuItemBuilder::with_id("help_user_guide", "User Guide")
-                .build(app)?;
-
-            // WINDOW menu items
-            let window_show_all = MenuItemBuilder::with_id("window_show_all", "Show All")
-                .build(app)?;
-
-            // SUBMENUS
-
-            // Recent Files submenu
-            let recent_placeholder =
-                MenuItemBuilder::with_id("recent_placeholder", "No recent files")
-                    .enabled(false)
-                    .build(app)?;
-            let recent_files_submenu = SubmenuBuilder::with_id(app, "recent_files", "Recent Files")
-                .item(&recent_placeholder)
-                .build()?;
-
-            // Export submenu
-            let export_submenu = SubmenuBuilder::with_id(app, "export", "Export")
-                .item(&file_export_html)
-                .item(&file_export_pdf)
-                .build()?;
-
-            // Theme submenu
-            let theme_submenu = SubmenuBuilder::with_id(app, "theme", "Theme")
-                .item(&theme_default)
-                .item(&theme_cobalt)
-                .item(&theme_sage)
-                .build()?;
-
-            // APP menu (macOS only - first submenu becomes app menu)
-            // On Windows/Linux, this creates a "MarkDoc" menu which is appropriate
-            let app_submenu = SubmenuBuilder::new(app, "MarkDoc")
-                .item(&PredefinedMenuItem::about(
-                    app,
-                    None,
-                    Some(tauri::menu::AboutMetadata {
-                        name: Some("MarkDoc".to_string()),
-                        version: Some({
-                            let version = env!("CARGO_PKG_VERSION");
-                            let git_hash = option_env!("GIT_COMMIT_HASH").unwrap_or("unknown");
-                            format!("{} (build {})", version, git_hash)
-                        }),
-                        copyright: Some("Copyright © 2025 Stravica".to_string()),
-                        ..Default::default()
-                    }),
-                )?)
-                .separator()
-                .item(&app_settings)
-                .separator()
-                .item(&PredefinedMenuItem::services(app, None)?)
-                .separator()
-                .item(&PredefinedMenuItem::hide(app, None)?)
-                .item(&PredefinedMenuItem::hide_others(app, None)?)
-                .item(&window_show_all)
-                .separator()
-                .item(&PredefinedMenuItem::quit(app, None)?)
-                .build()?;
-
-            // FILE menu
-            let file_submenu = SubmenuBuilder::new(app, "File")
-                .item(&file_new)
-                .item(&file_open)
-                .item(&recent_files_submenu)
-                .item(&file_close)
-                .separator()
-                .item(&file_save)
-                .item(&file_save_as)
-                .separator()
-                .item(&export_submenu)
-                .separator()
-                .item(&app_settings)
-                .build()?;
-
-            // EDIT menu with standard items
-            let edit_submenu = SubmenuBuilder::new(app, "Edit")
-                .item(&PredefinedMenuItem::undo(app, None)?)
-                .item(&PredefinedMenuItem::redo(app, None)?)
-                .separator()
-                .item(&PredefinedMenuItem::cut(app, None)?)
-                .item(&PredefinedMenuItem::copy(app, None)?)
-                .item(&PredefinedMenuItem::paste(app, None)?)
-                .item(&PredefinedMenuItem::select_all(app, None)?)
-                .build()?;
-
-            // VIEW menu
-            let view_submenu = SubmenuBuilder::new(app, "View")
-                .item(&toggle_mode)
-                .separator()
-                .item(&zoom_in)
-                .item(&zoom_out)
-                .item(&zoom_reset)
-                .separator()
-                .item(&theme_submenu)
-                .build()?;
-
-            // WINDOW menu
-            let window_placeholder = MenuItemBuilder::with_id("window_placeholder", "No open windows")
-                .enabled(false)
-                .build(app)?;
-
-            let window_list_submenu = SubmenuBuilder::with_id(app, "window_list", "Open Windows")
-                .item(&window_placeholder)
-                .build()?;
-
-            let window_submenu = SubmenuBuilder::new(app, "Window")
-                .item(&PredefinedMenuItem::minimize(app, None)?)
-                .item(&PredefinedMenuItem::maximize(app, None)?)
-                .item(&window_show_all)
-                .separator()
-                .item(&window_list_submenu)
-                .build()?;
-
-            // HELP menu
-            let help_submenu = SubmenuBuilder::new(app, "Help")
-                .item(&help_user_guide)
-                .build()?;
-
-            // Build and set the menu
-            // On macOS, the first submenu becomes the app menu
-            let menu = MenuBuilder::new(app)
-                .item(&app_submenu)
-                .item(&file_submenu)
-                .item(&edit_submenu)
-                .item(&view_submenu)
-                .item(&window_submenu)
-                .item(&help_submenu)
-                .build()?;
-
-            app.set_menu(menu)?;
-
-            // Record handles for later updates
-            {
-                let state = app.state::<ManagedMenuState>();
-                let mut guard = state.0.lock().expect("menu state lock poisoned");
-                guard.handles = Some(MenuHandles {
-                    app_settings: app_settings.clone(),
-                    file_close: file_close.clone(),
-                    file_save: file_save.clone(),
-                    file_save_as: file_save_as.clone(),
-                    file_export_html: file_export_html.clone(),
-                    file_export_pdf: file_export_pdf.clone(),
-                    toggle_mode: toggle_mode.clone(),
-                    zoom_in: zoom_in.clone(),
-                    zoom_out: zoom_out.clone(),
-                    zoom_reset: zoom_reset.clone(),
-                    theme_default: theme_default.clone(),
-                    theme_cobalt: theme_cobalt.clone(),
-                    theme_sage: theme_sage.clone(),
-                    help_user_guide: help_user_guide.clone(),
-                    recent_files: recent_files_submenu.clone(),
-                    window_list: window_list_submenu.clone(),
-                    app_menu: app_submenu.clone(),
-                    file_menu: file_submenu.clone(),
-                    edit_menu: edit_submenu.clone(),
-                    view_menu: view_submenu.clone(),
-                    window_menu: window_submenu.clone(),
-                    help_menu: help_submenu.clone(),
-                });
-                guard.recent_mapping.clear();
-                guard.window_mapping.clear();
-            }
-
-            // Handle menu events and emit to frontend
+            // Hook menu events.
             app.on_menu_event(move |app, event| {
-                let window = app.get_webview_window("main").unwrap();
-                let menu_id = event.id().as_ref();
-                match menu_id {
-                    // App menu items
-                    "app_settings" => {
-                        let _ = window.emit("menu://settings", ());
-                    }
-
-                    // FILE menu items
-                    "file_new" => {
-                        let _ = window.emit("menu://file_new", ());
-                    }
-                    "file_open" => {
-                        let _ = window.emit("menu://file_open", ());
-                    }
-                    "file_close" => {
-                        let _ = window.emit("menu://file_close", ());
-                    }
-                    "file_save" => {
-                        let _ = window.emit("menu://file_save", ());
-                    }
-                    "file_save_as" => {
-                        let _ = window.emit("menu://file_save_as", ());
-                    }
-                    "file_export_html" => {
-                        let _ = window.emit("menu://export_html", ());
-                    }
-                    "file_export_pdf" => {
-                        let _ = window.emit("menu://export_pdf", ());
-                    }
-
-                    // VIEW menu items
-                    "toggle_mode" => {
-                        let _ = window.emit("menu://toggle_mode", ());
-                    }
-                    "zoom_in" => {
-                        let _ = window.emit("menu://zoom_in", ());
-                    }
-                    "zoom_out" => {
-                        let _ = window.emit("menu://zoom_out", ());
-                    }
-                    "zoom_reset" => {
-                        let _ = window.emit("menu://zoom_reset", ());
-                    }
-                    "theme_default" => {
-                        let _ = window.emit("menu://theme_default", ());
-                    }
-                    "theme_cobalt" => {
-                        let _ = window.emit("menu://theme_cobalt", ());
-                    }
-                    "theme_sage" => {
-                        let _ = window.emit("menu://theme_sage", ());
-                    }
-
-                    // HELP menu items
-                    "help_user_guide" => {
-                        let _ = window.emit("menu://help_user_guide", ());
-                    }
-
-                    // WINDOW menu items
-                    "window_show_all" => {
-                        // Get all windows and show/unminimize them
-                        let windows = app.webview_windows();
-                        for (_label, window) in windows {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
-                    }
-
-                    // Dynamic menu items
-                    _ if menu_id.starts_with("recent_file_") => {
-                        let path = app
-                            .state::<ManagedMenuState>()
-                            .0
-                            .lock()
-                            .ok()
-                            .and_then(|state| state.recent_mapping.get(menu_id).cloned());
-                        if let Some(path) = path {
-                            let _ = window.emit("menu://recent_file_selected", path);
-                        }
-                    }
-                    _ if menu_id.starts_with("window_") && menu_id != "window_placeholder" => {
-                        let window_label = app
-                            .state::<ManagedMenuState>()
-                            .0
-                            .lock()
-                            .ok()
-                            .and_then(|state| state.window_mapping.get(menu_id).cloned());
-                        if let Some(label) = window_label {
-                            // Focus the window (main or detached)
-                            if let Some(target_window) = app.get_webview_window(&label) {
-                                // Show the window if it's hidden/minimized
-                                let _ = target_window.show();
-                                let _ = target_window.unminimize();
-                                // Bring to front and focus
-                                let _ = target_window.set_focus();
-                            }
-                        }
-                    }
-                    _ => {}
-                }
+                handle_menu_event(app, event.id().as_ref());
             });
 
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.emit("menu://ready", ());
+            // Attach destroyed-listeners to the main window so we can keep the
+            // registry + Window menu in sync when the user closes it.
+            if let Some(main_window) = app.get_webview_window("main") {
+                attach_window_event_listeners(&app_handle, &main_window);
             }
 
             Ok(())
@@ -1223,84 +1047,74 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| {
+            // `app_handle` is only consumed inside the `#[cfg(target_os = "macos")]`
+            // arms below. Reference it unconditionally so non-macOS builds don't
+            // trip clippy's `-D unused-variables`.
+            let _ = &app_handle;
             match event {
                 #[cfg(any(target_os = "macos", target_os = "ios"))]
                 tauri::RunEvent::Opened { urls } => {
-                    // Handle files opened via "Open With", drag-and-drop, or OS file associations
-                    // IMPORTANT: Files from OS are ALWAYS opened in the main window as tabs.
-                    // This handler emits file://open-request to the frontend, which uses the
-                    // centralized file opening utility to ensure:
-                    // 1. No duplicate tabs are created
-                    // 2. Files are ALWAYS opened in the main window (never detached)
-                    // 3. Proper interaction with existing tabs and session state
-                    println!("[Tauri] RunEvent::Opened triggered with {} URLs", urls.len());
-
-                    let file_paths: Vec<String> = urls.iter()
+                    let file_paths: Vec<String> = urls
+                        .iter()
                         .map(|url| {
-                            let path = url.path().to_string();
-                            println!("[Tauri] URL: {:?}", url);
-                            println!("[Tauri] Raw path from url.path(): '{}'", path);
-
-                            // URL decode the path to handle spaces and special characters
-                            let decoded = urlencoding::decode(&path)
-                                .unwrap_or_else(|_| std::borrow::Cow::Borrowed(&path))
-                                .to_string();
-                            println!("[Tauri] Decoded path: '{}'", decoded);
-
-                            decoded
+                            let raw = url.path().to_string();
+                            urlencoding::decode(&raw)
+                                .map(|c| c.into_owned())
+                                .unwrap_or(raw)
                         })
                         .collect();
 
-                    println!("[Tauri] Extracted {} file paths", file_paths.len());
-
-                    let opened_state = app_handle.state::<OpenedFilesState>();
-
-                    // Filter out files that have already been processed (deduplication)
-                    let mut processed_files = opened_state.processed_files.lock().expect("Failed to lock processed files");
-                    let new_files: Vec<String> = file_paths.into_iter()
-                        .filter(|path| {
-                            if processed_files.contains(path) {
-                                println!("[Tauri] Skipping already processed file: {}", path);
-                                false
-                            } else {
-                                println!("[Tauri] Marking file as processed: {}", path);
-                                processed_files.insert(path.clone());
-                                true
-                            }
-                        })
-                        .collect();
-
-                    if new_files.is_empty() {
-                        println!("[Tauri] All files already processed, ignoring duplicate RunEvent::Opened");
+                    if file_paths.is_empty() {
                         return;
                     }
 
-                    println!("[Tauri] Processing {} new files (filtered from duplicates)", new_files.len());
+                    // Always stash into PendingOpenedFiles. The frontend drains this
+                    // on mount AND on every `file://open-request` nudge, which makes
+                    // the whole flow idempotent and avoids the historical race where
+                    // a direct `viewer://open-path` emit fired before the JS
+                    // listeners had finished registering.
+                    if let Ok(mut guard) = app_handle.state::<PendingOpenedFiles>().0.lock() {
+                        guard.extend(file_paths.clone());
+                    }
 
-                    // Check if main window exists (app is already initialized)
-                    if let Some(window) = app_handle.get_webview_window("main") {
-                        // App is running - emit event to frontend
-                        // Check if there are pending files to merge
-                        let mut pending_files = opened_state.pending_files.lock().expect("Failed to lock pending files");
-
-                        let mut all_files = new_files.clone();
-                        if !pending_files.is_empty() {
-                            println!("[Tauri] Found {} pending files, merging with {} new files",
-                                pending_files.len(), new_files.len());
-                            all_files.extend(pending_files.drain(..));
-                        }
-
-                        println!("[Tauri] App is running, emitting file://open-request with {} total paths", all_files.len());
-                        if let Err(e) = window.emit("file://open-request", &all_files) {
-                            println!("[Tauri] Failed to emit file://open-request: {:?}", e);
-                        } else {
-                            println!("[Tauri] Successfully emitted file://open-request");
-                        }
-                    } else {
-                        // App is starting - store files for initialization pickup
-                        println!("[Tauri] App is starting, storing {} files in OpenedFilesState", new_files.len());
-                        let mut pending_files = opened_state.pending_files.lock().expect("Failed to lock pending files");
-                        pending_files.extend(new_files);
+                    // Nudge the frontend. No payload — the stash is the source of
+                    // truth. The App-level listener reacts by draining pending
+                    // files through `openFileInWindow`.
+                    if app_handle.get_webview_window("main").is_some() {
+                        let _ = app_handle.emit("file://open-request", ());
+                    }
+                }
+                #[cfg(target_os = "macos")]
+                tauri::RunEvent::Reopen {
+                    has_visible_windows,
+                    ..
+                } => {
+                    if !has_visible_windows {
+                        // Dock icon click with no visible windows — spawn a fresh welcome.
+                        let app_clone = app_handle.clone();
+                        let _ = app_handle.run_on_main_thread(move || {
+                            if app_clone.get_webview_window("main").is_none() {
+                                let _ = WebviewWindowBuilder::new(
+                                    &app_clone,
+                                    "main",
+                                    WebviewUrl::App("index.html".into()),
+                                )
+                                .title("MarkDoc")
+                                .inner_size(1200.0, 800.0)
+                                .min_inner_size(600.0, 400.0)
+                                .decorations(true)
+                                .resizable(true)
+                                .center()
+                                .build()
+                                .map(|window| {
+                                    attach_window_event_listeners(&app_clone, &window);
+                                });
+                            } else if let Some(w) = app_clone.get_webview_window("main") {
+                                let _ = w.show();
+                                let _ = w.unminimize();
+                                let _ = w.set_focus();
+                            }
+                        });
                     }
                 }
                 _ => {}

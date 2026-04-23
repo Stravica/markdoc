@@ -15,7 +15,7 @@
         <RegistryValue Root="HKLM"
                        Key="SOFTWARE\Stravica\MarkDoc\Capabilities"
                        Name="ApplicationDescription"
-                       Value="MarkDoc - A simple markdown viewer and editor by Stravica"
+                       Value="MarkDoc - A simple markdown viewer by Stravica"
                        Type="string" />
 
         <RegistryValue Root="HKLM"

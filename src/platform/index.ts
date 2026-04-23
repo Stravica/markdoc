@@ -3,9 +3,7 @@ import type { PlatformBridge, UnlistenFn } from './types';
 
 const isWebTarget = import.meta.env.VITE_TARGET === 'web' || import.meta.env.MODE === 'web';
 
-const bridge: PlatformBridge = isWebTarget
-  ? webBridge
-  : (await import('./tauri')).tauriBridge;
+const bridge: PlatformBridge = isWebTarget ? webBridge : (await import('./tauri')).tauriBridge;
 
 export const platform = bridge.platform;
 export const open = bridge.openDialog;

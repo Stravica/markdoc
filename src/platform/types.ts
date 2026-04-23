@@ -1,4 +1,4 @@
-import type { Document, DocumentId } from '../types';
+import type { OpenFileWindow } from '../types';
 
 export type UnlistenFn = () => void;
 
@@ -35,22 +35,18 @@ export interface PlatformBridge {
   readTextFile: (path: string) => Promise<string>;
   writeTextFile: (path: string, contents: string) => Promise<void>;
   invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
-  listen: <T>(event: string, handler: (event: { event: string; payload: T }) => void) => Promise<UnlistenFn>;
+  listen: <T>(
+    event: string,
+    handler: (event: { event: string; payload: T }) => void,
+  ) => Promise<UnlistenFn>;
   getCurrentWindow: () => AppWindow;
   createWebviewWindow: (label: string, options: Record<string, unknown>) => WebviewInstance;
   openUrl: (url: string) => Promise<void>;
   LogicalSize: new (width: number, height: number) => LogicalSizeLike;
 }
 
-export interface DetachedWindowInfo {
-  label: string;
-  documentId: DocumentId;
-  title: string;
-}
-
 export interface BackendState {
-  documents: Document[];
-  activeIndex: number | null;
-  detachedWindows: DetachedWindowInfo[];
+  openWindows: OpenFileWindow[];
   pendingOpenedFiles: string[];
+  nextViewerIndex: number;
 }

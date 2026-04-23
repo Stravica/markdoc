@@ -29,3 +29,12 @@ docs/ai/
 *.sw?
 
 .playwright-mcp/
+# Ad-hoc Playwright MCP screenshots dumped at repo root during UI review.
+/welcome-*.png
+/viewer-*.png
+/page-*.png
+
+# Test output
+playwright-report/
+test-results/
+coverage/

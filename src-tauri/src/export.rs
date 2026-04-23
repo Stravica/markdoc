@@ -1,10 +1,10 @@
+use headless_chrome::types::PrintToPdfOptions;
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter};
-use headless_chrome::types::PrintToPdfOptions;
 
 #[derive(Clone, serde::Serialize)]
 pub struct ExportProgress {
@@ -37,8 +37,12 @@ pub fn export_html(
 
     // Get theme CSS files
     let base_css = theme_css.get("base").ok_or("Base CSS not found")?;
-    let default_css = theme_css.get("default").ok_or("Default theme CSS not found")?;
-    let cobalt_css = theme_css.get("cobalt").ok_or("Cobalt theme CSS not found")?;
+    let default_css = theme_css
+        .get("default")
+        .ok_or("Default theme CSS not found")?;
+    let cobalt_css = theme_css
+        .get("cobalt")
+        .ok_or("Cobalt theme CSS not found")?;
     let sage_css = theme_css.get("sage").ok_or("Sage theme CSS not found")?;
     let amber_css = theme_css.get("amber").ok_or("Amber theme CSS not found")?;
     let slate_css = theme_css.get("slate").ok_or("Slate theme CSS not found")?;
@@ -747,13 +751,20 @@ pub fn export_pdf_from_html(
 
     // Always create a fresh browser instance to avoid connection issues
     println!("Launching new browser instance for PDF export");
-    let browser = Arc::new(Browser::new(LaunchOptions {
-        headless: true,
-        enable_gpu: false,
-        sandbox: false,
-        ..Default::default()
-    })
-    .map_err(|e| format!("Failed to launch Chrome: {}. Make sure Chrome/Chromium is installed.", e))?);
+    let browser = Arc::new(
+        Browser::new(LaunchOptions {
+            headless: true,
+            enable_gpu: false,
+            sandbox: false,
+            ..Default::default()
+        })
+        .map_err(|e| {
+            format!(
+                "Failed to launch Chrome: {}. Make sure Chrome/Chromium is installed.",
+                e
+            )
+        })?,
+    );
 
     // Check for cancellation
     if cancel_token.load(Ordering::Relaxed) {
@@ -818,7 +829,7 @@ pub fn export_pdf_from_html(
         display_header_footer: Some(false),
         print_background: Some(true),
         scale: Some(1.0),
-        paper_width: Some(8.5),  // Letter size
+        paper_width: Some(8.5), // Letter size
         paper_height: Some(11.0),
         margin_top: Some(0.5),
         margin_bottom: Some(0.5),
@@ -852,8 +863,7 @@ pub fn export_pdf_from_html(
 
     // Write PDF to output file
     println!("Writing PDF to: {:?}", output_path);
-    fs::write(output_path, pdf_data)
-        .map_err(|e| format!("Failed to write PDF file: {}", e))?;
+    fs::write(output_path, pdf_data).map_err(|e| format!("Failed to write PDF file: {}", e))?;
 
     println!("PDF export completed successfully");
     Ok(())

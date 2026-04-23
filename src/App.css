@@ -1,5 +1,10 @@
 :root {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
   color-scheme: light dark;
   line-height: 1.6;
 }
@@ -228,15 +233,21 @@ body {
 }
 
 .preview-pane .markdown-body h2 {
-  font-size: calc(1.5em * var(--viewer-zoom, 1) / var(--viewer-zoom, 1)); /* Keep relative to body */
+  font-size: calc(
+    1.5em * var(--viewer-zoom, 1) / var(--viewer-zoom, 1)
+  ); /* Keep relative to body */
 }
 
 .preview-pane .markdown-body h3 {
-  font-size: calc(1.25em * var(--viewer-zoom, 1) / var(--viewer-zoom, 1)); /* Keep relative to body */
+  font-size: calc(
+    1.25em * var(--viewer-zoom, 1) / var(--viewer-zoom, 1)
+  ); /* Keep relative to body */
 }
 
 .preview-pane .markdown-body code {
-  font-size: calc(0.875em * var(--viewer-zoom, 1) / var(--viewer-zoom, 1)); /* Keep relative to body */
+  font-size: calc(
+    0.875em * var(--viewer-zoom, 1) / var(--viewer-zoom, 1)
+  ); /* Keep relative to body */
 }
 
 /* Fullscreen viewer */
@@ -265,6 +276,11 @@ body {
 .py-12 {
   padding-top: 3rem;
   padding-bottom: 3rem;
+}
+
+.py-4 {
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
 }
 
 .h-full {
@@ -439,8 +455,14 @@ body {
 }
 
 @keyframes blink {
-  0%, 50% { opacity: 1; }
-  50.01%, 100% { opacity: 0; }
+  0%,
+  50% {
+    opacity: 1;
+  }
+  50.01%,
+  100% {
+    opacity: 0;
+  }
 }
 
 /* Tooltip styling */
@@ -654,7 +676,9 @@ body {
   border-right: 1px solid #d0d0d0;
   color: #666;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
   flex: 1;
   min-width: 120px;
   max-width: 240px;
@@ -752,7 +776,9 @@ body {
   color: inherit;
   cursor: pointer;
   opacity: 0.6;
-  transition: opacity 0.15s ease, background-color 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease;
   flex-shrink: 0;
 }
 
@@ -962,7 +988,12 @@ body {
 /* Native select styling */
 .theme-select,
 .export-select {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
   font-size: 13px;
   padding: 5px 26px 5px 10px;
   border: 1px solid #d0d0d0;
@@ -1300,7 +1331,9 @@ body {
   border-radius: 3px;
   color: #666;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
   position: relative;
 }
 
@@ -1815,7 +1848,9 @@ body {
   align-items: center;
   justify-content: center;
   color: #9ca3af;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
   border-radius: 4px;
 }
 
@@ -2161,7 +2196,8 @@ body {
 }
 
 @keyframes pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {
@@ -2189,7 +2225,9 @@ body {
 .recent-files-caret {
   flex-shrink: 0;
   opacity: 0.7;
-  transition: transform 0.2s ease, opacity 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
 }
 
 .recent-files-button:hover .recent-files-caret {
@@ -2303,7 +2341,10 @@ body {
   cursor: pointer;
   opacity: 0.4;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
   z-index: 1000;
 }
 
@@ -2684,5 +2725,342 @@ body {
   .dropdown-title {
     color: #999;
     border-bottom-color: #404040;
+  }
+}
+
+/* =========================================================
+   Welcome window (the bare-launch / no-file-loaded screen)
+   ========================================================= */
+
+.welcome-root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 64px 32px 32px;
+  background-color: #ffffff;
+  color: #1a1a1a;
+  overflow-y: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  .welcome-root {
+    background-color: #1a1a1a;
+    color: #e5e5e5;
+  }
+}
+
+.welcome-header {
+  width: 100%;
+  max-width: 560px;
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.welcome-title {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px 0;
+}
+
+.welcome-subtitle {
+  font-size: 15px;
+  color: #6b6b6b;
+  margin: 0 0 6px 0;
+}
+
+.welcome-version {
+  font-size: 12px;
+  color: #999;
+  font-family: 'SF Mono', 'Menlo', 'Monaco', 'Consolas', monospace;
+  margin: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .welcome-subtitle {
+    color: #a0a0a0;
+  }
+  .welcome-version {
+    color: #666;
+  }
+}
+
+.welcome-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 48px;
+}
+
+.welcome-open-button {
+  appearance: none;
+  border: none;
+  background-color: #0066cc;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 24px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.05s ease;
+  font-family: inherit;
+}
+
+.welcome-open-button:hover {
+  background-color: #0057ad;
+}
+
+.welcome-open-button:active {
+  background-color: #004c99;
+  transform: translateY(1px);
+}
+
+.welcome-help-button {
+  appearance: none;
+  background: transparent;
+  border: 1px solid #d6d6d6;
+  color: #333;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 10px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+
+.welcome-help-button:hover {
+  border-color: #0066cc;
+  color: #0066cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  .welcome-open-button {
+    background-color: #4d9fff;
+    color: #0a0a0a;
+  }
+  .welcome-open-button:hover {
+    background-color: #66aeff;
+  }
+  .welcome-open-button:active {
+    background-color: #3a8ced;
+  }
+  .welcome-help-button {
+    border-color: #3a3a3a;
+    color: #cfcfcf;
+  }
+  .welcome-help-button:hover {
+    border-color: #4d9fff;
+    color: #4d9fff;
+  }
+}
+
+.welcome-recents {
+  width: 100%;
+  max-width: 560px;
+}
+
+.welcome-recents-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e6e6e6;
+  margin-bottom: 16px;
+}
+
+.welcome-recents-header h2 {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #666;
+  margin: 0;
+}
+
+.welcome-clear-recents {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: #0066cc;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-family: inherit;
+}
+
+.welcome-clear-recents:hover {
+  background-color: rgba(0, 102, 204, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  .welcome-recents-header {
+    border-bottom-color: #333;
+  }
+  .welcome-recents-header h2 {
+    color: #a0a0a0;
+  }
+  .welcome-clear-recents {
+    color: #4d9fff;
+  }
+  .welcome-clear-recents:hover {
+    background-color: rgba(77, 159, 255, 0.12);
+  }
+}
+
+.welcome-empty-state {
+  padding: 48px 16px;
+  text-align: center;
+  color: #999;
+  font-size: 14px;
+  background-color: #fafafa;
+  border-radius: 10px;
+  border: 1px dashed #e0e0e0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .welcome-empty-state {
+    background-color: #222;
+    border-color: #3a3a3a;
+    color: #777;
+  }
+}
+
+.welcome-recents-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.welcome-recent-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  transition: background-color 0.1s ease;
+}
+
+.welcome-recent-item:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+}
+
+.welcome-recent-open {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 10px 12px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  min-width: 0;
+}
+
+.welcome-recent-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #1a1a1a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.welcome-recent-path {
+  font-size: 12px;
+  color: #888;
+  font-family: 'SF Mono', 'Menlo', 'Monaco', 'Consolas', monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.welcome-recent-time {
+  font-size: 11px;
+  color: #aaa;
+  margin-top: 2px;
+}
+
+.welcome-recent-remove {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: #bbb;
+  font-size: 20px;
+  line-height: 1;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    color 0.1s ease,
+    background-color 0.1s ease;
+}
+
+.welcome-recent-item:hover .welcome-recent-remove {
+  opacity: 1;
+}
+
+.welcome-recent-remove:hover {
+  color: #c0392b;
+  background-color: rgba(192, 57, 43, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  .welcome-recent-item:hover {
+    background-color: rgba(255, 255, 255, 0.04);
+  }
+  .welcome-recent-title {
+    color: #e5e5e5;
+  }
+  .welcome-recent-path {
+    color: #888;
+  }
+  .welcome-recent-time {
+    color: #666;
+  }
+  .welcome-recent-remove {
+    color: #777;
+  }
+  .welcome-recent-remove:hover {
+    color: #ff6b6b;
+    background-color: rgba(255, 107, 107, 0.1);
+  }
+}
+
+/* Focus states (keyboard accessibility) */
+.welcome-open-button:focus-visible,
+.welcome-help-button:focus-visible,
+.welcome-clear-recents:focus-visible,
+.welcome-recent-open:focus-visible,
+.welcome-recent-remove:focus-visible {
+  outline: 2px solid #0066cc;
+  outline-offset: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .welcome-open-button:focus-visible,
+  .welcome-help-button:focus-visible,
+  .welcome-clear-recents:focus-visible,
+  .welcome-recent-open:focus-visible,
+  .welcome-recent-remove:focus-visible {
+    outline-color: #4d9fff;
   }
 }

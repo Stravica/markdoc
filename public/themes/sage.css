@@ -1,12 +1,12 @@
 /* MarkDoc Sage Theme */
 
-[data-theme="sage"] {
+[data-theme='sage'] {
   background-color: #f8f9f8;
   color: #1a1e1b;
 }
 
 /* Theme CSS custom properties - SAGE Light */
-[data-theme="sage"] .markdown-body {
+[data-theme='sage'] .markdown-body {
   --md-accent: #6b8e6f;
   --md-accent-hover: #557959;
   --md-code-bg: #f5f7f5;
@@ -25,40 +25,40 @@
   color: var(--md-text);
 }
 
-[data-theme="sage"] .markdown-body a {
+[data-theme='sage'] .markdown-body a {
   color: var(--md-accent);
 }
 
-[data-theme="sage"] .markdown-body a:hover {
+[data-theme='sage'] .markdown-body a:hover {
   color: var(--md-accent-hover);
 }
 
-[data-theme="sage"] .markdown-body h1 {
+[data-theme='sage'] .markdown-body h1 {
   color: var(--md-heading-primary);
 }
 
-[data-theme="sage"] .markdown-body h2,
-[data-theme="sage"] .markdown-body h3,
-[data-theme="sage"] .markdown-body h4,
-[data-theme="sage"] .markdown-body h5,
-[data-theme="sage"] .markdown-body h6 {
+[data-theme='sage'] .markdown-body h2,
+[data-theme='sage'] .markdown-body h3,
+[data-theme='sage'] .markdown-body h4,
+[data-theme='sage'] .markdown-body h5,
+[data-theme='sage'] .markdown-body h6 {
   color: var(--md-heading-secondary);
 }
 
-[data-theme="sage"] .markdown-body p {
+[data-theme='sage'] .markdown-body p {
   color: var(--md-text);
 }
 
-[data-theme="sage"] .markdown-body strong,
-[data-theme="sage"] .markdown-body b {
+[data-theme='sage'] .markdown-body strong,
+[data-theme='sage'] .markdown-body b {
   color: var(--md-strong);
 }
 
-[data-theme="sage"] .markdown-body code {
+[data-theme='sage'] .markdown-body code {
   background-color: var(--md-code-bg);
 }
 
-[data-theme="sage"] .markdown-body pre {
+[data-theme='sage'] .markdown-body pre {
   background-color: var(--md-code-bg);
 }
 
@@ -100,12 +100,12 @@
 
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
-  [data-theme="sage"] {
+  [data-theme='sage'] {
     background-color: #191c1a;
     color: #dce5dd;
   }
 
-  [data-theme="sage"] .markdown-body {
+  [data-theme='sage'] .markdown-body {
     --md-accent: #8baa8f;
     --md-accent-hover: #a1bda5;
     --md-code-bg: #1e2621;
