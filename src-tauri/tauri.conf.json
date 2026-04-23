@@ -13,6 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
+        "label": "main",
         "title": "MarkDoc",
         "width": 1200,
         "height": 800,
@@ -36,11 +37,13 @@
             "core:window:allow-set-size",
             "core:window:allow-inner-size",
             "core:window:allow-get-all-windows",
+            "core:window:allow-show",
             "core:window:allow-close",
             "core:window:allow-destroy",
+            "core:window:allow-unminimize",
+            "core:window:allow-set-focus",
             "core:webview:allow-create-webview-window",
             "core:webview:allow-get-all-webviews",
-            "core:webview:allow-webview-close",
             "core:webview:default",
             "core:menu:default",
             "dialog:allow-open",
@@ -48,23 +51,6 @@
             "dialog:allow-ask",
             {
               "identifier": "fs:allow-read-text-file",
-              "allow": [
-                {
-                  "path": "$HOME/**"
-                },
-                {
-                  "path": "$DOCUMENT/**"
-                },
-                {
-                  "path": "$DESKTOP/**"
-                },
-                {
-                  "path": "$DOWNLOAD/**"
-                }
-              ]
-            },
-            {
-              "identifier": "fs:allow-write-text-file",
               "allow": [
                 {
                   "path": "$HOME/**"
@@ -95,40 +81,28 @@
           ]
         },
         {
-          "identifier": "detached-capability",
-          "description": "Capability for detached document windows",
-          "windows": ["detached_*"],
+          "identifier": "viewer-capability",
+          "description": "Capability for per-file viewer windows",
+          "windows": ["viewer-*"],
           "permissions": [
             "core:default",
             "core:event:allow-listen",
             "core:event:allow-emit",
+            "core:event:allow-emit-to",
             "core:window:allow-set-title",
             "core:window:allow-set-size",
             "core:window:allow-inner-size",
             "core:window:allow-is-maximized",
+            "core:window:allow-show",
             "core:window:allow-close",
             "core:window:allow-destroy",
+            "core:window:allow-unminimize",
+            "core:window:allow-set-focus",
+            "core:menu:default",
             "dialog:allow-save",
             "dialog:allow-ask",
             {
               "identifier": "fs:allow-read-text-file",
-              "allow": [
-                {
-                  "path": "$HOME/**"
-                },
-                {
-                  "path": "$DOCUMENT/**"
-                },
-                {
-                  "path": "$DESKTOP/**"
-                },
-                {
-                  "path": "$DOWNLOAD/**"
-                }
-              ]
-            },
-            {
-              "identifier": "fs:allow-write-text-file",
               "allow": [
                 {
                   "path": "$HOME/**"

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { invoke, open } from '../platform';
+import { invoke, listen, open, type UnlistenFn } from '../platform';
 import type { RecentFileEntry } from '../types';
 import { clearRecentFiles, getRecentFiles, removeRecentFile } from '../utils/recentFiles';
 
@@ -90,6 +90,30 @@ export function WelcomeWindow({ onOpenFile, onOpenUserGuide }: WelcomeWindowProp
   const handleUserGuide = useCallback(() => {
     onOpenUserGuide();
   }, [onOpenUserGuide]);
+
+  // Respond to File > Open (Cmd+O) native menu event when the Welcome window
+  // is the focused window. Reuses the same dialog-driven code path as the
+  // in-window Open button.
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: UnlistenFn | null = null;
+
+    const setup = async () => {
+      unlisten = await listen('menu://file/open', () => {
+        void handleOpen();
+      });
+      if (disposed && unlisten) {
+        unlisten();
+        unlisten = null;
+      }
+    };
+
+    void setup();
+    return () => {
+      disposed = true;
+      if (unlisten) unlisten();
+    };
+  }, [handleOpen]);
 
   return (
     <div className="welcome-root" data-testid="welcome-root">

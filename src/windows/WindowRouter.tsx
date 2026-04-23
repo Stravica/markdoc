@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { listen, type UnlistenFn } from '../platform';
 import { WelcomeWindow } from './WelcomeWindow';
 import { ViewerWindow } from './ViewerWindow';
 import { openFileInWindow } from '../utils/openFileInWindow';
+import { clearRecentFiles, syncRecentFilesMenu } from '../utils/recentFiles';
 import { USERGUIDE_CONTENT } from '../constants/userguide';
 
 interface ActiveFile {
@@ -47,7 +49,8 @@ export function WindowRouter() {
   }, []);
 
   // User guide: render the bundled markdown content in-place without hitting
-  // the filesystem. Treat it like any other opened file.
+  // the filesystem. Treat it like any other opened file. When triggered from
+  // viewer mode, the current file view is replaced.
   const handleOpenUserGuide = useCallback(() => {
     setActiveFile({
       path: 'markdoc://user-guide',
@@ -56,11 +59,53 @@ export function WindowRouter() {
     });
   }, []);
 
-  // If we started with a `?path=` viewer window, there's no Welcome transition.
-  // Re-render when activeFile changes to swap the subtree.
+  // Listen for Rust-driven viewer transitions (main window going from welcome
+  // to viewer when the backend routes a file here via `open_file_in_window`).
   useEffect(() => {
-    // Nothing to do — kept for future "window://focus" integration.
-  }, [activeFile]);
+    let disposed = false;
+    const unlisteners: UnlistenFn[] = [];
+
+    const setup = async () => {
+      const registrations: Promise<UnlistenFn>[] = [
+        listen<{ path: string; title?: string; content?: string }>(
+          'viewer://open-path',
+          ({ payload }) => {
+            if (!payload?.path) return;
+            setActiveFile({
+              path: payload.path,
+              title: payload.title,
+              content: payload.content,
+            });
+          },
+        ),
+        listen('menu://help/user-guide', () => {
+          handleOpenUserGuide();
+        }),
+        listen('menu://file/clear-recent', () => {
+          clearRecentFiles();
+        }),
+      ];
+
+      const resolved = await Promise.all(registrations);
+      if (disposed) {
+        resolved.forEach((fn) => fn());
+        return;
+      }
+      unlisteners.push(...resolved);
+    };
+
+    void setup();
+    return () => {
+      disposed = true;
+      unlisteners.forEach((fn) => fn());
+    };
+  }, [handleOpenUserGuide]);
+
+  // On first mount, push the current recents list to the native menu so the
+  // OS-level "Open Recent" submenu is populated from the persisted store.
+  useEffect(() => {
+    syncRecentFilesMenu();
+  }, []);
 
   if (activeFile) {
     return (
@@ -68,6 +113,7 @@ export function WindowRouter() {
         initialPath={activeFile.path}
         initialContent={activeFile.content}
         initialTitle={activeFile.title}
+        onOpenUserGuide={handleOpenUserGuide}
       />
     );
   }

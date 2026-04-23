@@ -3,6 +3,7 @@ import {
   getCurrentWindow,
   invoke,
   listen,
+  open as openDialog,
   readTextFile,
   save,
   type UnlistenFn,
@@ -16,6 +17,7 @@ import { useTheme } from '../hooks/useTheme';
 import { useWindowResize } from '../hooks/useWindowResize';
 import { usePreferences } from '../hooks/usePreferences';
 import { sanitizeFilename } from '../utils/fileUtils';
+import { openFileInWindow } from '../utils/openFileInWindow';
 import { generatePdfHtml } from '../utils/pdfExport';
 import type { ThemeName } from '../types';
 
@@ -28,13 +30,24 @@ interface ViewerWindowProps {
   initialContent?: string;
   /** Window title to use; falls back to the basename of initialPath. */
   initialTitle?: string;
+  /**
+   * Called when the user triggers the help / user-guide affordance. Replaces
+   * the current viewer subtree with the bundled user guide (the parent
+   * `WindowRouter` owns this state transition).
+   */
+  onOpenUserGuide?: () => void;
 }
 
 function basename(path: string): string {
   return path.split(/[\\/]/).pop() || path;
 }
 
-export function ViewerWindow({ initialPath, initialContent, initialTitle }: ViewerWindowProps) {
+export function ViewerWindow({
+  initialPath,
+  initialContent,
+  initialTitle,
+  onOpenUserGuide,
+}: ViewerWindowProps) {
   const theme = useTheme();
   const { prefs, setPref } = usePreferences();
 
@@ -273,6 +286,21 @@ export function ViewerWindow({ initialPath, initialContent, initialTitle }: View
         listen('menu://file/export-pdf', () => {
           void handleExportPdf();
         }),
+        listen('menu://file/open', () => {
+          void (async () => {
+            try {
+              const selected = await openDialog({
+                filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }],
+              });
+              const path = Array.isArray(selected) ? selected[0] : selected;
+              if (path) {
+                await openFileInWindow(path);
+              }
+            } catch (error) {
+              console.error('Viewer: menu://file/open failed', error);
+            }
+          })();
+        }),
       ];
 
       const resolved = await Promise.all(listeners);
@@ -475,9 +503,7 @@ export function ViewerWindow({ initialPath, initialContent, initialTitle }: View
                 type="button"
                 className="toolbar-button"
                 onClick={() => {
-                  void invoke('open_user_guide').catch(() => {
-                    // Backend may not expose this yet (Phase 3); swallow gracefully.
-                  });
+                  onOpenUserGuide?.();
                 }}
                 aria-label="User guide"
                 data-testid="viewer-help-button"

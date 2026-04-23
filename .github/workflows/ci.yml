@@ -95,9 +95,7 @@ jobs:
 
       - name: cargo clippy
         working-directory: src-tauri
-        # NOTE: Pre-existing clippy lints suppressed (to be fixed in a later phase):
-        #   -A clippy::map_clone  (src/lib.rs:831 uses explicit closure for cloning)
-        run: cargo clippy --locked -- -D warnings -A clippy::map_clone
+        run: cargo clippy --locked -- -D warnings
 
       - name: cargo test
         working-directory: src-tauri
