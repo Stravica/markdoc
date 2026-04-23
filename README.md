@@ -1,117 +1,99 @@
 # MarkDoc
 
-A lightweight, cross-platform desktop application for viewing and editing Markdown files with a clean, native-looking interface. By Stravica.
+A lightweight, cross-platform desktop application for **viewing** Markdown files with a clean, native-looking interface. One window per file. No editor. By Stravica.
 
 ## Features
 
-- **Multi-Tab Interface**
-  - Multiple document tabs with easy switching
-  - Tab overflow controls with scroll buttons
-  - Open tabs dropdown for quick navigation
-  - Detached window support for multi-monitor workflows
-  - Automatic session restoration (reopens last open documents)
+- **One window per file**
+  - Opening a file either transitions the Welcome window into a viewer in place, or spawns a new viewer window.
+  - Opening an already-open file focuses the existing window (path-based duplicate detection, canonicalised so `..`, symlinks, and equivalent paths collapse to the same window).
+  - OS "Open With…", `tauri-plugin-single-instance`, recents, and the File menu all route through the same Rust command (`open_file_in_window`).
 
-- **Dual Mode Interface**
-  - Default viewer mode for distraction-free reading
-  - Split-pane editor mode with live preview
-  - Toggle between modes with `Cmd/Ctrl+E`
-  - Synchronized scrolling between editor and preview
+- **Welcome screen**
+  - Shown when the app launches with no file, or when you open the app with no arguments via the dock/taskbar.
+  - Lists recent files (up to 20) with title + path, click-to-open, remove-one, and clear-all.
+  - "Open File…" and "Help" actions alongside the current version + build-hash.
 
-- **Native Experience**
-  - True native menus (not web-based)
-  - System fonts (San Francisco on macOS, Segoe UI on Windows)
-  - Automatic dark/light theme based on OS preference
-  - Tiny bundle size (3.6 MB DMG vs 80-120 MB for Electron apps)
-  - OS-compliant menu structure for each platform
+- **Native experience**
+  - True native menus (File, Edit, View, Window, Help — plus the MarkDoc app menu on macOS).
+  - System fonts (San Francisco on macOS, Segoe UI on Windows).
+  - Automatic dark/light theme following OS preference.
+  - Tiny bundle — Tauri ships the OS WebView rather than bundling Chromium.
 
-- **Markdown Themes**
-  - Multiple built-in themes (Default, Sage, Cobalt, Amber, Slate)
-  - Theme selector per document
-  - Custom CSS styling for rendered markdown
-  - Zoom controls for better readability
+- **Rendering**
+  - CommonMark-compliant via `markdown-it`.
+  - Prism syntax highlighting in code blocks.
+  - Sanitised HTML + external-link routing via `tauri-plugin-opener`.
+  - Collapsible document outline sidebar auto-built from headings.
 
-- **Full Markdown Support**
-  - CommonMark compliant rendering
-  - GitHub Flavored Markdown features
-  - Syntax highlighting in editor
-  - Tables, code blocks, blockquotes, and more
-  - Collapsible document outline sidebar
+- **Themes**
+  - Five built-in themes: Default, Cobalt, Sage, Amber, Slate.
+  - Choice persists in `localStorage` and applies to every new window opened after the change.
 
-- **File Management**
-  - Open and save Markdown files
-  - Recent files tracking (last 10 files)
-  - Auto-save support
-  - Native unsaved changes dialogs
-  - Centralized file opening (prevents duplicates)
-  - OS file associations ("Open With" support)
+- **Zoom + Auto-resize**
+  - `Cmd/Ctrl +` / `-` / `0` for zoom in/out/reset; persisted per viewer.
+  - Optional auto-resize fits the window to document width on load.
 
-- **Export Options**
-  - Export to PDF with custom styling
-  - Print support with optimized layout
-  - Copy formatted HTML to clipboard
+- **Export**
+  - Export to HTML (standalone, theme CSS inlined).
+  - Export to PDF via headless Chromium (`headless_chrome`).
+  - Export progress overlay with cancel support.
 
-- **Document Analysis**
-  - Word count and character count
-  - Reading time estimation
-  - Document outline navigation
+- **OS integration**
+  - File associations for `.md` / `.markdown` on macOS, Windows, and Linux.
+  - Windows installer registers MarkDoc in Default Apps / Open With as a "Viewer".
+  - Second-instance launches forward their argv into the live process.
+
+<!-- TODO: refresh screenshots -->
 
 ## Screenshots
 
-### Viewer Mode
+### Welcome screen
 
-Clean, centered layout for reading rendered Markdown.
+Recents grid with Open / Help actions and the current build version.
 
-### Editor Mode
+### Viewer
 
-Split-pane with live preview for editing and writing.
+Rendered markdown with optional outline sidebar, theme selector, zoom, and export controls.
 
 ## Installation
 
-### Direct Downloads (v0.1.4)
+### Direct Downloads
 
-#### macOS
+See the [Releases](../../releases) page for the latest installers.
 
-- **[Download .app Bundle](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_x86_64.app.zip)** (Intel/Apple Silicon Universal)
-- **[Download DMG Installer](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_0.1.4_x64_darwin.dmg)** (Intel x86_64)
-
-#### Windows
-
-- **[Download Installer](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_0.1.4_x64_en-US_windows.msi)** (64-bit MSI)
-
-#### Linux
-
-- **[Download .deb Package](https://github.com/Stravica/markdoc/releases/download/v0.1.4/MarkDoc_0.1.4_amd64_linux.deb)** (Debian/Ubuntu)
-- Also available: AppImage from the [Releases](../../releases) page
+- **macOS** — `.app.zip` (Apple Silicon) and `.dmg` (Intel)
+- **Windows** — `.msi` installer (64-bit)
+- **Linux** — `.deb` (Debian/Ubuntu) and `.AppImage`
 
 ### Installation Instructions
 
 #### macOS
 
-**Option 1 - App Bundle (Recommended for quick access):**
+**Option 1 — App Bundle:**
 
-1. Download the `.app.zip` file
-2. Extract the zip file
-3. Drag `MarkDoc.app` to your Applications folder
-4. Right-click and select "Open" the first time (to bypass Gatekeeper)
+1. Download the `.app.zip` file.
+2. Extract and drag `MarkDoc.app` to your Applications folder.
+3. Right-click → "Open" the first time to bypass Gatekeeper.
 
-**Option 2 - DMG Installer:**
+**Option 2 — DMG Installer:**
 
-1. Download the `.dmg` file
-2. Open the DMG
-3. Drag MarkDoc to your Applications folder
+1. Download the `.dmg` file.
+2. Open the DMG and drag MarkDoc to your Applications folder.
 
 #### Windows
 
-1. Download the `.msi` installer
-2. Run the installer
-3. Follow the installation wizard
+1. Download the `.msi` installer.
+2. Run it and follow the wizard.
+
+After install, MarkDoc appears in Settings → Default Apps and in the right-click "Open With" menu as a registered Markdown viewer.
 
 #### Linux
 
 **For Debian/Ubuntu (using .deb):**
 
 ```bash
-sudo dpkg -i MarkDoc_0.1.4_amd64_linux.deb
+sudo dpkg -i MarkDoc_<version>_amd64.deb
 ```
 
 **For other distributions (using AppImage):**
@@ -123,45 +105,34 @@ chmod +x MarkDoc_*.AppImage
 
 ## Usage
 
-### Keyboard Shortcuts
+### Keyboard shortcuts
 
-- `Cmd/Ctrl+N` - New document
-- `Cmd/Ctrl+O` - Open file
-- `Cmd/Ctrl+T` - New tab
-- `Cmd/Ctrl+W` - Close tab
-- `Cmd/Ctrl+S` - Save
-- `Cmd/Ctrl+Shift+S` - Save As
-- `Cmd/Ctrl+E` - Toggle Edit Mode
-- `Cmd/Ctrl+P` - Print/Export to PDF
-- `Cmd/Ctrl+Plus` - Zoom in
-- `Cmd/Ctrl+Minus` - Zoom out
-- `Cmd/Ctrl+0` - Reset zoom
-- `Cmd/Ctrl+Shift+T` - Toggle open tabs dropdown
-- `Cmd/Ctrl+1-9` - Switch to tab 1-9
-- `Cmd/Ctrl+Tab` - Next tab
-- `Cmd/Ctrl+Shift+Tab` - Previous tab
+- `Cmd/Ctrl+O` — Open file
+- `Cmd/Ctrl+W` — Close window
+- `Cmd/Ctrl+Shift+H` — Export to HTML
+- `Cmd/Ctrl+Shift+P` — Export to PDF
+- `Cmd/Ctrl++` / `=` — Zoom in
+- `Cmd/Ctrl+-` — Zoom out
+- `Cmd/Ctrl+0` — Reset zoom
+- `Cmd/Ctrl+\` — Toggle outline sidebar
 
-### Menu Options
+### Menus
 
-**File Menu**
+**File** — Open…, Open Recent ▸ _(dynamic)_, Close Window, Export ▸ (HTML / PDF)
 
-- NEW - Create a new document
-- OPEN - Open an existing Markdown file
-- CLOSE - Close the current document
-- SAVE - Save changes
-- SAVE AS - Save with a new filename
-- RECENT FILES - Quick access to recently opened files
+**Edit** — Copy, Select All (native roles)
 
-**Edit Menu**
+**View** — Zoom In / Out / Actual Size, Theme ▸ (Default / Cobalt / Sage / Amber / Slate), Toggle Sidebar, Toggle Auto-resize
 
-- Standard editing commands (Undo, Redo, Cut, Copy, Paste, Select All)
-- EDIT MODE - Toggle between viewer and editor modes
+**Window** — Minimize, Maximize, _(dynamic list of open file windows — click to focus)_
 
-## Building from Source
+**Help** — User Guide
+
+## Building from source
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) 18+ and npm
+- [Node.js](https://nodejs.org/) 20+ and npm
 - [Rust](https://rustup.rs/) stable toolchain
 
 ### Setup
@@ -174,96 +145,96 @@ cd markdoc
 # Install dependencies
 npm install
 
-# Run in development mode
-npm run tauri dev
+# Desktop dev (hot reload)
+npm run tauri:dev
 
-# Build for production
-npm run tauri build
+# Build frontend only
+npm run build
+
+# Full desktop bundle
+npm run tauri:build
 ```
 
-### End-to-End Tests (Playwright)
+### Quality gates
 
 ```bash
-# Install dev dependencies (adds Playwright) and its browsers once
-npm install
-npx playwright install --with-deps
-
-# Run the suite (starts dev:web on port 1420 unless already running)
-npm run test:e2e        # headless
-npm run test:e2e:headed # headed/debug
+npm run typecheck       # tsc --noEmit
+npm run lint            # eslint .
+npm run format          # prettier --write .
+npm run format:check    # prettier --check .
+npm run test:unit       # Vitest
+npm run test:coverage   # Vitest + v8 coverage
+npm run test:e2e        # Playwright (starts dev:web automatically)
+npm run test:all        # typecheck + lint + unit + e2e
 ```
 
-### Build Output
+Rust-side checks live under `src-tauri/`:
 
-After building, you'll find the installers in:
+```bash
+cd src-tauri
+cargo check --locked
+cargo clippy --locked -- -D warnings
+cargo test --locked
+```
 
-- **macOS**: `src-tauri/target/release/bundle/dmg/`
+### Web-mode harness
+
+`npm run dev:web` launches Vite with `VITE_TARGET=web`, swapping the Tauri platform bridge for an in-memory mock (`src/platform/web.ts`). This is what Playwright drives, and what agents should use for fast UI iteration without needing the Tauri shell. See `docs/testing.md`.
+
+### Build output
+
+After building, installers end up under:
+
+- **macOS**: `src-tauri/target/release/bundle/dmg/` (and `macos/` for the raw `.app`)
 - **Windows**: `src-tauri/target/release/bundle/msi/`
-- **Linux**: `src-tauri/target/release/bundle/appimage/`
+- **Linux**: `src-tauri/target/release/bundle/deb/` and `appimage/`
 
-## Technology Stack
+## Technology stack
 
-- **[Tauri](https://tauri.app/)** - Rust-based desktop framework
-- **[React](https://react.dev/)** - UI library
-- **[TypeScript](https://www.typescriptlang.org/)** - Type-safe JavaScript
-- **[Vite](https://vite.dev/)** - Build tool
-- **[markdown-it](https://github.com/markdown-it/markdown-it)** - Markdown parser
-- **[CodeMirror 6](https://codemirror.net/)** - Code editor
+- **[Tauri 2.10](https://tauri.app/)** — Rust + OS WebView desktop framework
+- **[React 19](https://react.dev/)** + **[TypeScript 5.9](https://www.typescriptlang.org/)**
+- **[Vite 7](https://vite.dev/)** — dev server and bundler
+- **[markdown-it](https://github.com/markdown-it/markdown-it)** — CommonMark rendering
+- **[Prism](https://prismjs.com/)** — syntax highlighting in rendered code blocks
+- **[isomorphic-dompurify](https://github.com/kkomelin/isomorphic-dompurify)** — HTML sanitisation
+- **[Vitest](https://vitest.dev/)** + **[Testing Library](https://testing-library.com/)** — unit tests
+- **[Playwright](https://playwright.dev/)** — end-to-end tests via the web-mode harness
 
 ## Why Tauri?
 
-Tauri was chosen over Electron for several key advantages:
-
-- **Smaller Bundle Size**: 3.6 MB vs 80-120 MB
-- **Better Performance**: Uses OS native WebView instead of bundling Chromium
-- **Native Menus**: True OS-native menu bars, not HTML/CSS approximations
-- **Lower Memory Usage**: Significantly less RAM consumption
-- **Security**: Rust backend with minimal attack surface
+- **Smaller bundle** — tens of MB vs 100+ MB for Electron.
+- **Lower memory** — uses the OS WebView.
+- **Native menus** — real OS menu bars rather than HTML approximations.
+- **Rust backend** — narrower attack surface with capability-scoped FS access.
 
 ## Contributing
 
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for details on our code of conduct and the process for submitting pull requests.
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT — see [LICENSE](LICENSE).
 
 ## Roadmap
 
-### Recently Completed (v0.1.4)
+Potential enhancements:
 
-- [x] Export to PDF
-- [x] Multiple document tabs
-- [x] Custom CSS themes (5 built-in themes)
-- [x] Word count and reading time statistics
-- [x] Document outline sidebar
-- [x] Session restoration
-- [x] Synchronized scrolling in edit mode
-- [x] Zoom controls
-
-### Planned Features
-
-- [ ] Export to HTML
-- [ ] Syntax highlighting for code blocks in preview
-- [ ] Search within document
-- [ ] Drag-and-drop file opening
-- [ ] Vim/Emacs keybindings option
-- [ ] Custom user themes
-- [ ] Table editor
-- [ ] Markdown extensions (mermaid diagrams, math equations)
+- Search within document
+- Drag-and-drop file opening
+- Custom user-defined themes
+- Mermaid diagrams / math equations
+- Print support (beyond PDF export)
 
 ## Acknowledgments
 
 - Built with [Tauri](https://tauri.app/)
-- Markdown rendering by [markdown-it](https://github.com/markdown-it/markdown-it)
-- Editor powered by [CodeMirror](https://codemirror.net/)
+- Rendering by [markdown-it](https://github.com/markdown-it/markdown-it)
+- Syntax highlighting by [Prism](https://prismjs.com/)
 
 ## Support
 
-If you encounter any issues or have questions:
-
 - Open an [issue](../../issues)
-- Check existing [discussions](../../discussions)
+- Browse [discussions](../../discussions)
 
 ---
 

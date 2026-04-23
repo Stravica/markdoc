@@ -25,44 +25,15 @@ function App() {
   // Subscribe to OS theme purely for side-effects (html[data-theme] etc).
   useTheme();
 
-  // Listen for runtime file-open requests (OS "Open With", second-instance hand-off, etc).
-  useEffect(() => {
-    let disposed = false;
-    let unlisten: UnlistenFn | null = null;
-
-    const setup = async () => {
-      unlisten = await listen<string | string[]>('file://open-request', async ({ payload }) => {
-        const paths = Array.isArray(payload)
-          ? payload
-          : typeof payload === 'string'
-            ? [payload]
-            : [];
-        for (const path of paths) {
-          try {
-            await openFileInWindow(path);
-          } catch (error) {
-            console.error('[App] Failed to open file from open-request:', path, error);
-          }
-        }
-      });
-
-      if (disposed && unlisten) {
-        unlisten();
-        unlisten = null;
-      }
-    };
-
-    void setup();
-
-    return () => {
-      disposed = true;
-      if (unlisten) unlisten();
-    };
-  }, []);
-
-  // Drain any files the OS gave us at launch time.
+  // Drain any files the backend has stashed in PendingOpenedFiles. This is the
+  // single mechanism for ingesting OS "Open With", `open -a` cold-starts, and
+  // single-instance hand-offs — see src-tauri/src/lib.rs's RunEvent::Opened
+  // and single-instance callback, which both push to the stash and emit a
+  // `file://open-request` nudge rather than trying to deliver a payload
+  // directly (that was racy when the JS listeners weren't yet registered).
   useEffect(() => {
     let cancelled = false;
+    let unlistenNudge: UnlistenFn | null = null;
 
     const drain = async () => {
       try {
@@ -81,9 +52,26 @@ function App() {
       }
     };
 
+    // Drain once on mount (covers cold-start file args that arrived before
+    // the webview was ready to listen).
     void drain();
+
+    // Drain on every backend nudge (covers the "app already running, file
+    // opened via Finder / `open -a` / single-instance" path).
+    const setup = async () => {
+      unlistenNudge = await listen('file://open-request', () => {
+        void drain();
+      });
+      if (cancelled && unlistenNudge) {
+        unlistenNudge();
+        unlistenNudge = null;
+      }
+    };
+    void setup();
+
     return () => {
       cancelled = true;
+      if (unlistenNudge) unlistenNudge();
     };
   }, []);
 

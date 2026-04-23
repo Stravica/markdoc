@@ -994,15 +994,19 @@ pub fn run() {
                 return;
             }
 
-            let app_handle = app.clone();
-            for path in file_paths {
-                let app_clone = app_handle.clone();
-                let _ = app_handle.run_on_main_thread(move || {
-                    if let Err(e) = open_file_in_window_internal(&app_clone, &path) {
-                        eprintln!("[MarkDoc] single-instance open failed for {}: {}", path, e);
-                    }
-                });
+            // Stash + nudge. Frontend drains pending-files on mount AND on
+            // `file://open-request`, which makes delivery robust to listener
+            // timing (see the RunEvent::Opened handler for the same pattern).
+            if let Ok(mut guard) = app.state::<PendingOpenedFiles>().0.lock() {
+                guard.extend(file_paths);
             }
+
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+            let _ = app.emit("file://open-request", ());
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -1061,23 +1065,24 @@ pub fn run() {
                     return;
                 }
 
+                // Always stash into PendingOpenedFiles. The frontend drains this
+                // on mount AND on every `file://open-request` nudge, which makes
+                // the whole flow idempotent and avoids the historical race where
+                // a direct `viewer://open-path` emit fired before the JS
+                // listeners had finished registering.
+                if let Ok(mut guard) = app_handle
+                    .state::<PendingOpenedFiles>()
+                    .0
+                    .lock()
+                {
+                    guard.extend(file_paths.clone());
+                }
+
+                // Nudge the frontend. No payload — the stash is the source of
+                // truth. The App-level listener reacts by draining pending
+                // files through `openFileInWindow`.
                 if app_handle.get_webview_window("main").is_some() {
-                    // App already running — route each path through the helper
-                    // on the main thread.
-                    for path in file_paths {
-                        let app_clone = app_handle.clone();
-                        let _ = app_handle.run_on_main_thread(move || {
-                            if let Err(e) = open_file_in_window_internal(&app_clone, &path) {
-                                eprintln!("[MarkDoc] RunEvent::Opened routing failed: {}", e);
-                            }
-                        });
-                    }
-                } else {
-                    // App still starting — stash for the frontend's pending drain.
-                    let state = app_handle.state::<PendingOpenedFiles>();
-                    if let Ok(mut guard) = state.0.lock() {
-                        guard.extend(file_paths);
-                    };
+                    let _ = app_handle.emit("file://open-request", ());
                 }
             }
             #[cfg(target_os = "macos")]
