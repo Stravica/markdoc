@@ -150,7 +150,7 @@
         "ext": ["md", "markdown"],
         "name": "Markdown Document",
         "description": "Markdown text document",
-        "role": "Editor",
+        "role": "Viewer",
         "rank": "Default",
         "mimeType": "text/markdown"
       }
