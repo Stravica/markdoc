@@ -1,5 +1,4 @@
-import { nanoid } from '../utils/nanoid';
-import type { Document, DocumentId } from '../types';
+import type { OpenFileWindow } from '../types';
 import SAMPLE_ONE from '../fixtures/sample-one.md?raw';
 import SAMPLE_TWO from '../fixtures/sample-two.md?raw';
 import type {
@@ -138,11 +137,14 @@ const mockFiles = new Map<string, string>([
 ]);
 
 const createInitialState = (): BackendState => ({
-  documents: [],
-  activeIndex: null,
-  detachedWindows: [],
+  openWindows: [],
   pendingOpenedFiles: [],
+  nextViewerIndex: 1,
 });
+
+function basename(path: string): string {
+  return path.split(/[\\/]/).pop() || path;
+}
 
 class MockBackend {
   state: BackendState = createInitialState();
@@ -153,116 +155,60 @@ class MockBackend {
     this.state = createInitialState();
   }
 
-  emitRegistry(): void {
-    eventBus.emit('registry://state', {
-      documents: this.state.documents,
-      active_index: this.state.activeIndex,
-    });
-  }
-
-  emitDocument(docId: DocumentId): void {
-    const doc = this.state.documents.find((d) => d.id === docId);
-    if (doc) {
-      eventBus.emit('document://updated', { docId, document: doc });
+  /**
+   * Central mock for `open_file_in_window(path)`.
+   * Routing:
+   *   - If path is already open, return that existing window label (focus it).
+   *   - Else if `main` window is empty (no mapping yet), claim the `main` label.
+   *   - Else allocate a new `viewer-<N>` label.
+   */
+  openFileInWindow(path: string): string {
+    const existing = this.state.openWindows.find((w) => w.path === path);
+    if (existing) {
+      eventBus.emit('window://focus', { label: existing.label });
+      return existing.label;
     }
+
+    const mainTaken = this.state.openWindows.some((w) => w.label === 'main');
+    let label: string;
+    if (!mainTaken) {
+      label = 'main';
+    } else {
+      label = `viewer-${this.state.nextViewerIndex++}`;
+    }
+
+    const win: OpenFileWindow = {
+      label,
+      path,
+      title: basename(path),
+    };
+    this.state.openWindows.push(win);
+    return label;
   }
 
-  getActiveDocument(): Document | null {
-    if (this.state.activeIndex === null) return null;
-    return this.state.documents[this.state.activeIndex] || null;
+  listOpenFileWindows(): OpenFileWindow[] {
+    return [...this.state.openWindows];
   }
 
   async invoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
     switch (cmd) {
-      case 'get_active_document_id': {
-        const doc = this.getActiveDocument();
-        return (doc?.id ?? null) as T;
+      case 'open_file_in_window': {
+        const path = args.path as string;
+        if (!path || typeof path !== 'string') {
+          throw new Error('open_file_in_window requires `path` argument');
+        }
+        return this.openFileInWindow(path) as unknown as T;
       }
-      case 'get_document': {
-        const docId = args.docId as string;
-        const doc = this.state.documents.find((d) => d.id === docId);
-        if (!doc) throw new Error(`Document not found: ${docId}`);
-        return doc as unknown as T;
+      case 'list_open_file_windows': {
+        return this.listOpenFileWindows() as unknown as T;
       }
-      case 'get_all_documents': {
-        return [...this.state.documents] as unknown as T;
+      case 'close_file_window': {
+        const label = args.label as string;
+        this.state.openWindows = this.state.openWindows.filter((w) => w.label !== label);
+        return undefined as T;
       }
       case 'get_pending_opened_files': {
         return [...this.state.pendingOpenedFiles] as unknown as T;
-      }
-      case 'create_document': {
-        const content = (args.content as string) ?? '';
-        const filePath = (args.filePath as string | null) ?? null;
-        const doc: Document = {
-          id: nanoid(),
-          content,
-          file_path: filePath,
-          has_unsaved_changes: !!filePath ? false : content.length > 0,
-          last_saved_at: null,
-        };
-        this.state.documents.push(doc);
-        this.state.activeIndex = this.state.documents.length - 1;
-        this.emitRegistry();
-        this.emitDocument(doc.id);
-        return doc.id as unknown as T;
-      }
-      case 'mark_document_saved': {
-        const docId = args.docId as string;
-        const timestamp = (args.timestamp as number) ?? Date.now();
-        const doc = this.state.documents.find((d) => d.id === docId);
-        if (doc) {
-          doc.has_unsaved_changes = false;
-          doc.last_saved_at = timestamp;
-          this.emitDocument(docId);
-          this.emitRegistry();
-        }
-        return undefined as T;
-      }
-      case 'set_active_document': {
-        const docId = args.docId as string;
-        const index = this.state.documents.findIndex((d) => d.id === docId);
-        if (index !== -1) {
-          this.state.activeIndex = index;
-          this.emitRegistry();
-        }
-        return undefined as T;
-      }
-      case 'close_document': {
-        const docId = args.docId as string;
-        const index = this.state.documents.findIndex((d) => d.id === docId);
-        if (index !== -1) {
-          this.state.documents.splice(index, 1);
-          if (this.state.activeIndex !== null) {
-            if (this.state.activeIndex >= this.state.documents.length) {
-              this.state.activeIndex = this.state.documents.length - 1;
-            }
-          }
-          this.emitRegistry();
-        }
-        return undefined as T;
-      }
-      case 'update_document_file_path': {
-        const docId = args.docId as string;
-        const filePath = args.filePath as string;
-        const doc = this.state.documents.find((d) => d.id === docId);
-        if (doc) {
-          doc.file_path = filePath;
-          this.emitDocument(docId);
-          this.emitRegistry();
-        }
-        return undefined as T;
-      }
-      case 'update_document_content': {
-        const docId = args.docId as string;
-        const content = args.content as string;
-        const doc = this.state.documents.find((d) => d.id === docId);
-        if (doc) {
-          doc.content = content;
-          doc.has_unsaved_changes = true;
-          this.emitDocument(docId);
-          this.emitRegistry();
-        }
-        return undefined as T;
       }
       case 'get_file_modified_time': {
         return Date.now() as unknown as T;
@@ -286,65 +232,14 @@ class MockBackend {
         eventBus.emit('export://cancelled', undefined);
         return undefined as T;
       }
-      case 'reorder_tabs': {
-        const fromIndex = args.fromIndex as number;
-        const toIndex = args.toIndex as number;
-        const docs = this.state.documents;
-        if (fromIndex >= 0 && fromIndex < docs.length && toIndex >= 0 && toIndex < docs.length) {
-          const [moved] = docs.splice(fromIndex, 1);
-          docs.splice(toIndex, 0, moved);
-          if (this.state.activeIndex === fromIndex) {
-            this.state.activeIndex = toIndex;
-          }
-          this.emitRegistry();
-        }
-        return undefined as T;
-      }
-      case 'detach_document': {
-        const docId = args.docId as string;
-        const windowLabel = (args.windowLabel as string) ?? `detached_${docId}`;
-        const doc = this.state.documents.find((d) => d.id === docId);
-        const title = doc?.file_path?.split(/[\\/]/).pop() ?? 'Untitled';
-        const existing = this.state.detachedWindows.find((w) => w.label === windowLabel);
-        if (!existing) {
-          this.state.detachedWindows.push({
-            label: windowLabel,
-            documentId: docId,
-            title,
-          });
-        }
-        return undefined as T;
-      }
-      case 'reattach_document': {
-        const docId = args.docId as string;
-        this.state.detachedWindows = this.state.detachedWindows.filter(
-          (w) => w.documentId !== docId,
-        );
-        this.emitRegistry();
-        return undefined as T;
-      }
-      case 'get_detached_windows': {
-        const entries: [string, string, string][] = this.state.detachedWindows.map((w) => [
-          w.label,
-          w.documentId,
-          w.title,
-        ]);
-        return entries as unknown as T;
-      }
-      case 'update_recent_files_menu':
-      case 'update_window_list_menu':
-      case 'set_edit_menu_visible':
-      case 'update_menu_state': {
-        return undefined as T;
-      }
       case 'is_menu_ready': {
         return true as unknown as T;
       }
       case 'get_app_version': {
         return {
-          version: '0.1.4',
+          version: '0.1.5',
           build_hash: 'mock1234',
-          full_version: '0.1.4 (mock)',
+          full_version: '0.1.5 (mock)',
         } as unknown as T;
       }
       default: {
@@ -383,7 +278,7 @@ const backend = new MockBackend();
 const mainWindow = new MockWindow('main', { width: 1200, height: 800 });
 
 if (typeof window !== 'undefined') {
-  // Expose minimal hooks for tests to trigger backend/menu events in web mode
+  // Expose minimal hooks for tests to trigger backend/menu events in web mode.
   (
     window as unknown as { __MARKDOC_MOCK__?: { emit: typeof eventBus.emit; backend: MockBackend } }
   ).__MARKDOC_MOCK__ = {

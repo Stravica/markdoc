@@ -1,4 +1,4 @@
-import type { Document, DocumentId } from '../types';
+import type { OpenFileWindow } from '../types';
 
 export type UnlistenFn = () => void;
 
@@ -45,15 +45,8 @@ export interface PlatformBridge {
   LogicalSize: new (width: number, height: number) => LogicalSizeLike;
 }
 
-export interface DetachedWindowInfo {
-  label: string;
-  documentId: DocumentId;
-  title: string;
-}
-
 export interface BackendState {
-  documents: Document[];
-  activeIndex: number | null;
-  detachedWindows: DetachedWindowInfo[];
+  openWindows: OpenFileWindow[];
   pendingOpenedFiles: string[];
+  nextViewerIndex: number;
 }

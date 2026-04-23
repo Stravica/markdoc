@@ -1,37 +1,38 @@
-import { DocumentId } from '../types';
 import { createWebviewWindow } from '../platform';
 
 /**
- * Creates a detached window for a given document
+ * Creates a new viewer window that loads the given file path.
+ *
+ * The window uses the single-page entry (`/index.html?path=<encoded>`); the
+ * `WindowRouter` inside that page detects the `path` query param and renders
+ * a `ViewerWindow` immediately.
  */
-export async function createDetachedWindow(
-  docId: DocumentId,
-  title: string,
-  position: { x: number; y: number },
-  editMode: boolean = false,
-  size?: { width: number; height: number },
-  autosize: boolean = false,
+export async function createViewerWindow(
+  label: string,
+  path: string,
+  options: {
+    title?: string;
+    position?: { x: number; y: number };
+    size?: { width: number; height: number };
+  } = {},
 ): Promise<ReturnType<typeof createWebviewWindow>> {
-  const windowLabel = `detached_${docId}`;
+  const windowWidth = options.size?.width ?? 1000;
+  const windowHeight = options.size?.height ?? 800;
 
-  // Use provided size or default to 1000x800
-  const windowWidth = size?.width ?? 1000;
-  const windowHeight = size?.height ?? 800;
+  const url = `/index.html?path=${encodeURIComponent(path)}`;
 
-  // Create the WebviewWindow with editMode and autosize in query params
-  const window = createWebviewWindow(windowLabel, {
-    url: `/detached.html?docId=${docId}&editMode=${editMode}&autosize=${autosize}`,
-    title: title || 'Untitled',
+  const window = createWebviewWindow(label, {
+    url,
+    title: options.title ?? 'MarkDoc',
     width: windowWidth,
     height: windowHeight,
-    x: position.x,
-    y: position.y,
+    ...(options.position
+      ? { x: options.position.x, y: options.position.y, center: false }
+      : { center: true }),
     decorations: true,
     resizable: true,
-    center: false,
   });
 
-  // Wait for window creation
   await new Promise<void>((resolve, reject) => {
     const timeoutId = setTimeout(() => {
       reject(new Error('Window creation timeout'));
@@ -49,18 +50,4 @@ export async function createDetachedWindow(
   });
 
   return window;
-}
-
-/**
- * Gets screen coordinates from a mouse event
- * Converts client coordinates to screen coordinates for window positioning
- */
-export async function getScreenCoordinates(
-  clientX: number,
-  clientY: number,
-): Promise<{ x: number; y: number }> {
-  // In Tauri, we need to account for the window position
-  // For now, use the client coordinates directly as Tauri will handle screen positioning
-  // You may need to adjust this based on your needs
-  return { x: clientX, y: clientY };
 }
