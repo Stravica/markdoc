@@ -151,6 +151,19 @@ fn get_file_modified_time(file_path: String) -> Result<i64, String> {
     Ok(duration.as_millis() as i64)
 }
 
+/// Read a UTF-8 text file into a string.
+///
+/// Exists alongside `@tauri-apps/plugin-fs`'s `readTextFile` because the
+/// plugin enforces capability-defined path globs which don't cover every
+/// place a user may pick from (hidden dirs, drives outside $HOME on macOS,
+/// etc.). The paths we hit this command with have already been
+/// user-authorised — either chosen via the native open dialog or supplied
+/// by the OS through a file association / "Open With" flow.
+#[tauri::command]
+fn read_file_as_text(path: String) -> Result<String, String> {
+    fs::read_to_string(&path).map_err(|e| format!("Failed to read file: {}", e))
+}
+
 #[tauri::command]
 fn open_file_in_window(app: AppHandle, path: String) -> Result<String, String> {
     open_file_in_window_internal(&app, &path)
@@ -999,6 +1012,7 @@ pub fn run() {
             get_app_version,
             get_pending_opened_files,
             get_file_modified_time,
+            read_file_as_text,
             open_file_in_window,
             list_open_file_windows,
             close_file_window,

@@ -14,6 +14,28 @@ interface VersionInfo {
   full_version: string;
 }
 
+function dirname(path: string): string {
+  const idx = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+  return idx > 0 ? path.slice(0, idx) : path;
+}
+
+/**
+ * Display-only path formatter. Strips the leading slash (keeps visual clean
+ * under RTL start-truncation — a leading `/` is reordered to the end as a
+ * neutral bidi char) and collapses the current user's home dir to `~`.
+ */
+function displayPath(path: string): string {
+  const dir = dirname(path);
+  // Collapse /Users/<whoever>/ prefix (macOS/Linux) to ~/ — a common idiom
+  // that also sidesteps the leading-slash RTL artifact.
+  const homeMatch = /^\/(Users|home)\/[^/]+(\/|$)/.exec(dir);
+  if (homeMatch) {
+    const rest = dir.slice(homeMatch[0].length);
+    return rest ? `~/${rest}` : '~';
+  }
+  return dir.replace(/^\//, '');
+}
+
 function formatOpenedAt(ts: number): string {
   if (!ts) return '';
   const date = new Date(ts);
@@ -184,7 +206,9 @@ export function WelcomeWindow({ onOpenFile, onOpenUserGuide }: WelcomeWindowProp
                   }}
                 >
                   <span className="welcome-recent-title">{entry.title}</span>
-                  <span className="welcome-recent-path">{entry.path}</span>
+                  <span className="welcome-recent-path" title={entry.path}>
+                    {displayPath(entry.path)}
+                  </span>
                   {entry.openedAt > 0 && (
                     <span className="welcome-recent-time">{formatOpenedAt(entry.openedAt)}</span>
                   )}
