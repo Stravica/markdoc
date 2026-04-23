@@ -23,7 +23,10 @@ fn main() {
     let version = env!("CARGO_PKG_VERSION");
 
     // Output build information (displayed during compilation)
-    println!("cargo:warning=Building MarkDoc version {} (commit: {})", version, git_hash);
+    println!(
+        "cargo:warning=Building MarkDoc version {} (commit: {})",
+        version, git_hash
+    );
 
     tauri_build::build()
 }

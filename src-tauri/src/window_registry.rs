@@ -114,7 +114,9 @@ mod tests {
     #[test]
     fn empty_registry_has_no_entries() {
         let registry = WindowRegistry::new();
-        assert!(registry.lookup_by_path(Path::new("/tmp/whatever.md")).is_none());
+        assert!(registry
+            .lookup_by_path(Path::new("/tmp/whatever.md"))
+            .is_none());
         assert!(registry.lookup_by_label("main").is_none());
         assert!(registry.list().is_empty());
     }

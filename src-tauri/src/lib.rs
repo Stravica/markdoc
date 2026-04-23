@@ -137,8 +137,8 @@ fn get_pending_opened_files(state: State<PendingOpenedFiles>) -> Result<Vec<Stri
 
 #[tauri::command]
 fn get_file_modified_time(file_path: String) -> Result<i64, String> {
-    let metadata = fs::metadata(&file_path)
-        .map_err(|e| format!("Failed to read file metadata: {}", e))?;
+    let metadata =
+        fs::metadata(&file_path).map_err(|e| format!("Failed to read file metadata: {}", e))?;
 
     let modified_time = metadata
         .modified()
@@ -572,8 +572,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<()> {
     // (Nothing to append yet — populated via rebuild_window_list_menu.)
 
     // ---- HELP menu ----
-    let help_user_guide =
-        MenuItemBuilder::with_id("help_user_guide", "User Guide").build(app)?;
+    let help_user_guide = MenuItemBuilder::with_id("help_user_guide", "User Guide").build(app)?;
     let help_submenu = SubmenuBuilder::new(app, "Help")
         .item(&help_user_guide)
         .build()?;
@@ -675,11 +674,10 @@ fn rebuild_recent_files_menu(app: &AppHandle) -> Result<(), String> {
             let mut mapping = HashMap::new();
 
             if entries.is_empty() {
-                let placeholder =
-                    MenuItemBuilder::with_id("recent_placeholder", "No Recent Files")
-                        .enabled(false)
-                        .build(&app_handle)
-                        .map_err(|e| e.to_string())?;
+                let placeholder = MenuItemBuilder::with_id("recent_placeholder", "No Recent Files")
+                    .enabled(false)
+                    .build(&app_handle)
+                    .map_err(|e| e.to_string())?;
                 recent_submenu
                     .append(&placeholder)
                     .map_err(|e| e.to_string())?;
@@ -701,9 +699,11 @@ fn rebuild_recent_files_menu(app: &AppHandle) -> Result<(), String> {
                     mapping.insert(item_id, entry.path.clone());
                 }
 
-                let separator = PredefinedMenuItem::separator(&app_handle)
+                let separator =
+                    PredefinedMenuItem::separator(&app_handle).map_err(|e| e.to_string())?;
+                recent_submenu
+                    .append(&separator)
                     .map_err(|e| e.to_string())?;
-                recent_submenu.append(&separator).map_err(|e| e.to_string())?;
 
                 let clear = MenuItemBuilder::with_id("recent_clear", "Clear Recent")
                     .build(&app_handle)
@@ -773,10 +773,7 @@ fn rebuild_window_list_menu(app: &AppHandle) -> Result<(), String> {
             // Remove the previous dynamic items (they live at the tail of the
             // submenu, after the static Minimize/Maximize/separator prefix).
             for _ in 0..previous_count {
-                let len = window_menu
-                    .items()
-                    .map_err(|e| e.to_string())?
-                    .len();
+                let len = window_menu.items().map_err(|e| e.to_string())?.len();
                 if len == 0 {
                     break;
                 }
@@ -787,12 +784,13 @@ fn rebuild_window_list_menu(app: &AppHandle) -> Result<(), String> {
             let mut appended = 0usize;
 
             if windows.is_empty() {
-                let placeholder =
-                    MenuItemBuilder::with_id("window_placeholder", "No Open Windows")
-                        .enabled(false)
-                        .build(&app_handle)
-                        .map_err(|e| e.to_string())?;
-                window_menu.append(&placeholder).map_err(|e| e.to_string())?;
+                let placeholder = MenuItemBuilder::with_id("window_placeholder", "No Open Windows")
+                    .enabled(false)
+                    .build(&app_handle)
+                    .map_err(|e| e.to_string())?;
+                window_menu
+                    .append(&placeholder)
+                    .map_err(|e| e.to_string())?;
                 appended = 1;
             } else {
                 for (index, (label, path)) in windows.iter().enumerate() {
@@ -864,13 +862,13 @@ fn attach_window_event_listeners(app: &AppHandle, window: &tauri::WebviewWindow)
 // =============================================================================
 
 fn emit_to_focused<S: Serialize + Clone>(app: &AppHandle, event: &str, payload: S) {
-    if let Some(window) = app
-        .webview_windows()
-        .into_iter()
-        .find_map(|(_, w)| match w.is_focused() {
-            Ok(true) => Some(w),
-            _ => None,
-        })
+    if let Some(window) =
+        app.webview_windows()
+            .into_iter()
+            .find_map(|(_, w)| match w.is_focused() {
+                Ok(true) => Some(w),
+                _ => None,
+            })
     {
         let _ = window.emit(event, payload);
         return;
@@ -1048,73 +1046,78 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|app_handle, event| match event {
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
-            tauri::RunEvent::Opened { urls } => {
-                let file_paths: Vec<String> = urls
-                    .iter()
-                    .map(|url| {
-                        let raw = url.path().to_string();
-                        urlencoding::decode(&raw)
-                            .map(|c| c.into_owned())
-                            .unwrap_or(raw)
-                    })
-                    .collect();
+        .run(|app_handle, event| {
+            // `app_handle` is only consumed inside the `#[cfg(target_os = "macos")]`
+            // arms below. Reference it unconditionally so non-macOS builds don't
+            // trip clippy's `-D unused-variables`.
+            let _ = &app_handle;
+            match event {
+                #[cfg(any(target_os = "macos", target_os = "ios"))]
+                tauri::RunEvent::Opened { urls } => {
+                    let file_paths: Vec<String> = urls
+                        .iter()
+                        .map(|url| {
+                            let raw = url.path().to_string();
+                            urlencoding::decode(&raw)
+                                .map(|c| c.into_owned())
+                                .unwrap_or(raw)
+                        })
+                        .collect();
 
-                if file_paths.is_empty() {
-                    return;
-                }
+                    if file_paths.is_empty() {
+                        return;
+                    }
 
-                // Always stash into PendingOpenedFiles. The frontend drains this
-                // on mount AND on every `file://open-request` nudge, which makes
-                // the whole flow idempotent and avoids the historical race where
-                // a direct `viewer://open-path` emit fired before the JS
-                // listeners had finished registering.
-                if let Ok(mut guard) = app_handle
-                    .state::<PendingOpenedFiles>()
-                    .0
-                    .lock()
-                {
-                    guard.extend(file_paths.clone());
-                }
+                    // Always stash into PendingOpenedFiles. The frontend drains this
+                    // on mount AND on every `file://open-request` nudge, which makes
+                    // the whole flow idempotent and avoids the historical race where
+                    // a direct `viewer://open-path` emit fired before the JS
+                    // listeners had finished registering.
+                    if let Ok(mut guard) = app_handle.state::<PendingOpenedFiles>().0.lock() {
+                        guard.extend(file_paths.clone());
+                    }
 
-                // Nudge the frontend. No payload — the stash is the source of
-                // truth. The App-level listener reacts by draining pending
-                // files through `openFileInWindow`.
-                if app_handle.get_webview_window("main").is_some() {
-                    let _ = app_handle.emit("file://open-request", ());
+                    // Nudge the frontend. No payload — the stash is the source of
+                    // truth. The App-level listener reacts by draining pending
+                    // files through `openFileInWindow`.
+                    if app_handle.get_webview_window("main").is_some() {
+                        let _ = app_handle.emit("file://open-request", ());
+                    }
                 }
+                #[cfg(target_os = "macos")]
+                tauri::RunEvent::Reopen {
+                    has_visible_windows,
+                    ..
+                } => {
+                    if !has_visible_windows {
+                        // Dock icon click with no visible windows — spawn a fresh welcome.
+                        let app_clone = app_handle.clone();
+                        let _ = app_handle.run_on_main_thread(move || {
+                            if app_clone.get_webview_window("main").is_none() {
+                                let _ = WebviewWindowBuilder::new(
+                                    &app_clone,
+                                    "main",
+                                    WebviewUrl::App("index.html".into()),
+                                )
+                                .title("MarkDoc")
+                                .inner_size(1200.0, 800.0)
+                                .min_inner_size(600.0, 400.0)
+                                .decorations(true)
+                                .resizable(true)
+                                .center()
+                                .build()
+                                .map(|window| {
+                                    attach_window_event_listeners(&app_clone, &window);
+                                });
+                            } else if let Some(w) = app_clone.get_webview_window("main") {
+                                let _ = w.show();
+                                let _ = w.unminimize();
+                                let _ = w.set_focus();
+                            }
+                        });
+                    }
+                }
+                _ => {}
             }
-            #[cfg(target_os = "macos")]
-            tauri::RunEvent::Reopen { has_visible_windows, .. } => {
-                if !has_visible_windows {
-                    // Dock icon click with no visible windows — spawn a fresh welcome.
-                    let app_clone = app_handle.clone();
-                    let _ = app_handle.run_on_main_thread(move || {
-                        if app_clone.get_webview_window("main").is_none() {
-                            let _ = WebviewWindowBuilder::new(
-                                &app_clone,
-                                "main",
-                                WebviewUrl::App("index.html".into()),
-                            )
-                            .title("MarkDoc")
-                            .inner_size(1200.0, 800.0)
-                            .min_inner_size(600.0, 400.0)
-                            .decorations(true)
-                            .resizable(true)
-                            .center()
-                            .build()
-                            .map(|window| {
-                                attach_window_event_listeners(&app_clone, &window);
-                            });
-                        } else if let Some(w) = app_clone.get_webview_window("main") {
-                            let _ = w.show();
-                            let _ = w.unminimize();
-                            let _ = w.set_focus();
-                        }
-                    });
-                }
-            }
-            _ => {}
         });
 }
