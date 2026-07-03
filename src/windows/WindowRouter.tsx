@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listen, type UnlistenFn } from '../platform';
+import { getCurrentWindow, invoke, listen, type UnlistenFn } from '../platform';
 import { WelcomeWindow } from './WelcomeWindow';
 import { ViewerWindow } from './ViewerWindow';
 import { openFileInWindow } from '../utils/openFileInWindow';
@@ -100,6 +100,70 @@ export function WindowRouter() {
       unlisteners.forEach((fn) => fn());
     };
   }, [handleOpenUserGuide]);
+
+  // Drain files the Rust backend has stashed in PendingOpenedFiles. This
+  // covers OS "Open With", `open -a` cold-starts, single-instance hand-offs
+  // — all paths where the OS asks MarkDoc to open a specific file.
+  //
+  // Two invariants matter here:
+  //   1. The `file://open-request` listener is registered BEFORE the initial
+  //      drain runs. Tauri events aren't replayed to late subscribers, so if
+  //      Rust emits before we listen the nudge is lost forever.
+  //   2. The Welcome→Viewer transition is driven by `openFileInWindow`'s
+  //      returned label — not by waiting for a `viewer://open-path` echo. If
+  //      Rust routed the file to *this* window, we already have all the
+  //      information we need to setActiveFile inline. The event round-trip
+  //      was racy in the wrong direction.
+  useEffect(() => {
+    let disposed = false;
+    let unlistenNudge: UnlistenFn | null = null;
+
+    const currentLabel = getCurrentWindow().label;
+
+    const drain = async () => {
+      try {
+        const pending = await invoke<string[]>('get_pending_opened_files');
+        if (disposed || !pending || pending.length === 0) return;
+
+        for (const path of pending) {
+          try {
+            const label = await openFileInWindow(path);
+            if (disposed) return;
+            // Rust routed this file to us — transition welcome → viewer
+            // synchronously instead of waiting on `viewer://open-path`.
+            if (label === currentLabel) {
+              setActiveFile((prev) => (prev ? prev : { path }));
+            }
+          } catch (error) {
+            console.error('[WindowRouter] Failed to open pending file:', path, error);
+          }
+        }
+      } catch (error) {
+        console.warn('[WindowRouter] Could not drain pending opened files:', error);
+      }
+    };
+
+    const setup = async () => {
+      // Register the nudge listener FIRST so any later emit is caught.
+      unlistenNudge = await listen('file://open-request', () => {
+        void drain();
+      });
+      if (disposed) {
+        unlistenNudge();
+        unlistenNudge = null;
+        return;
+      }
+      // Then drain whatever was already stashed before we mounted.
+      await drain();
+    };
+
+    void setup();
+
+    return () => {
+      disposed = true;
+      if (unlistenNudge) unlistenNudge();
+    };
+  }, []);
 
   // On first mount, push the current recents list to the native menu so the
   // OS-level "Open Recent" submenu is populated from the persisted store.
