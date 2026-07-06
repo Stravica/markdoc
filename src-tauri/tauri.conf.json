@@ -49,6 +49,7 @@
             "dialog:allow-open",
             "dialog:allow-save",
             "dialog:allow-ask",
+            "dialog:allow-message",
             {
               "identifier": "fs:allow-read-text-file",
               "allow": [
@@ -101,6 +102,7 @@
             "core:menu:default",
             "dialog:allow-save",
             "dialog:allow-ask",
+            "dialog:allow-message",
             {
               "identifier": "fs:allow-read-text-file",
               "allow": [

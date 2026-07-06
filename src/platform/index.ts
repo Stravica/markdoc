@@ -9,6 +9,7 @@ export const platform = bridge.platform;
 export const open = bridge.openDialog;
 export const save = bridge.saveDialog;
 export const ask = bridge.askDialog;
+export const message = bridge.messageDialog;
 export const readTextFile = bridge.readTextFile;
 export const writeTextFile = bridge.writeTextFile;
 export const invoke = bridge.invoke;

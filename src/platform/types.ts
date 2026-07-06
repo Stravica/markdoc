@@ -32,6 +32,7 @@ export interface PlatformBridge {
   openDialog: (options?: Record<string, unknown>) => Promise<string | string[] | null>;
   saveDialog: (options?: Record<string, unknown>) => Promise<string | null>;
   askDialog: (question: string, options?: Record<string, unknown>) => Promise<boolean>;
+  messageDialog: (message: string, options?: Record<string, unknown>) => Promise<void>;
   readTextFile: (path: string) => Promise<string>;
   writeTextFile: (path: string, contents: string) => Promise<void>;
   invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;

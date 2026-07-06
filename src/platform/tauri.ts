@@ -1,4 +1,4 @@
-import { open, save, ask } from '@tauri-apps/plugin-dialog';
+import { open, save, ask, message } from '@tauri-apps/plugin-dialog';
 import { writeTextFile } from '@tauri-apps/plugin-fs';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
@@ -23,6 +23,9 @@ export const tauriBridge: PlatformBridge = {
   openDialog: open,
   saveDialog: save,
   askDialog: ask,
+  messageDialog: async (text: string, options?: Record<string, unknown>) => {
+    await message(text, options);
+  },
   readTextFile,
   writeTextFile,
   invoke,

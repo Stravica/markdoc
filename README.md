@@ -12,7 +12,14 @@ A lightweight, cross-platform desktop application for **viewing** Markdown files
 - **Welcome screen**
   - Shown when the app launches with no file, or when you open the app with no arguments via the dock/taskbar.
   - Lists recent files (up to 20) with title + path, click-to-open, remove-one, and clear-all.
-  - "Open File…" and "Help" actions alongside the current version + build-hash.
+  - "Open File…", "New from Clipboard", and "User Guide" actions alongside the current version + build-hash.
+
+- **New from Clipboard** (`Cmd/Ctrl+N`)
+  - Saves the clipboard's text as a new Markdown file and opens it in a window.
+  - Suggests a filename from the first heading (or first line) of the content.
+
+- **Reveal in file manager**
+  - File → Reveal in Finder / Show in File Explorer (or the toolbar folder icon) selects the open file in the OS file manager.
 
 - **Native experience**
   - True native menus (File, Edit, View, Window, Help — plus the MarkDoc app menu on macOS).
@@ -107,6 +114,7 @@ chmod +x MarkDoc_*.AppImage
 
 ### Keyboard shortcuts
 
+- `Cmd/Ctrl+N` — New from Clipboard
 - `Cmd/Ctrl+O` — Open file
 - `Cmd/Ctrl+W` — Close window
 - `Cmd/Ctrl+Shift+H` — Export to HTML
@@ -118,7 +126,7 @@ chmod +x MarkDoc_*.AppImage
 
 ### Menus
 
-**File** — Open…, Open Recent ▸ _(dynamic)_, Close Window, Export ▸ (HTML / PDF)
+**File** — New from Clipboard…, Open…, Open Recent ▸ _(dynamic)_, Reveal in Finder _(platform label)_, Close Window, Export ▸ (HTML / PDF)
 
 **Edit** — Copy, Select All (native roles)
 
