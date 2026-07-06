@@ -3,6 +3,7 @@ import { getCurrentWindow, invoke, listen, type UnlistenFn } from '../platform';
 import { WelcomeWindow } from './WelcomeWindow';
 import { ViewerWindow } from './ViewerWindow';
 import { openFileInWindow } from '../utils/openFileInWindow';
+import { newFileFromClipboard } from '../utils/newFileFromClipboard';
 import { clearRecentFiles, syncRecentFilesMenu } from '../utils/recentFiles';
 import { USERGUIDE_CONTENT } from '../constants/userguide';
 
@@ -48,6 +49,21 @@ export function WindowRouter() {
     }
   }, []);
 
+  // New from Clipboard (menu item or Welcome button). The flow saves the
+  // clipboard to a user-chosen path and routes it like any other open; when
+  // the backend assigns the file to *this* window (welcome adopting it), we
+  // transition inline — same contract as `handleOpenFile`.
+  const handleNewFromClipboard = useCallback(async () => {
+    try {
+      const result = await newFileFromClipboard();
+      if (result && result.label === getCurrentWindow().label) {
+        setActiveFile((prev) => prev ?? { path: result.path });
+      }
+    } catch (error) {
+      console.error('Failed to create file from clipboard:', error);
+    }
+  }, []);
+
   // User guide: render the bundled markdown content in-place without hitting
   // the filesystem. Treat it like any other opened file. When triggered from
   // viewer mode, the current file view is replaced.
@@ -84,6 +100,9 @@ export function WindowRouter() {
         listen('menu://file/clear-recent', () => {
           clearRecentFiles();
         }),
+        listen('menu://file/new-from-clipboard', () => {
+          void handleNewFromClipboard();
+        }),
       ];
 
       const resolved = await Promise.all(registrations);
@@ -99,7 +118,7 @@ export function WindowRouter() {
       disposed = true;
       unlisteners.forEach((fn) => fn());
     };
-  }, [handleOpenUserGuide]);
+  }, [handleOpenUserGuide, handleNewFromClipboard]);
 
   // Drain files the Rust backend has stashed in PendingOpenedFiles. This
   // covers OS "Open With", `open -a` cold-starts, single-instance hand-offs
@@ -182,5 +201,11 @@ export function WindowRouter() {
     );
   }
 
-  return <WelcomeWindow onOpenFile={handleOpenFile} onOpenUserGuide={handleOpenUserGuide} />;
+  return (
+    <WelcomeWindow
+      onOpenFile={handleOpenFile}
+      onOpenUserGuide={handleOpenUserGuide}
+      onNewFromClipboard={handleNewFromClipboard}
+    />
+  );
 }

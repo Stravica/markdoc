@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeHtml, sanitizeFilename } from '../fileUtils';
+import { escapeHtml, sanitizeFilename, suggestFilenameFromMarkdown } from '../fileUtils';
 
 describe('sanitizeFilename', () => {
   it('strips invalid characters', () => {
@@ -38,6 +38,58 @@ describe('sanitizeFilename', () => {
 
   it('preserves dashes, underscores, digits, and unicode letters', () => {
     expect(sanitizeFilename('café-2024_final')).toBe('café-2024_final');
+  });
+});
+
+describe('suggestFilenameFromMarkdown', () => {
+  it('uses the first ATX heading', () => {
+    expect(suggestFilenameFromMarkdown('intro text\n\n# Release Notes v2\n\nbody')).toBe(
+      'Release Notes v2.md',
+    );
+  });
+
+  it('prefers a heading over an earlier plain line only within the leading lines', () => {
+    const content = 'line one\n' + 'filler\n'.repeat(20) + '# Late Heading\n';
+    expect(suggestFilenameFromMarkdown(content)).toBe('line one.md');
+  });
+
+  it('strips heading markers and trailing closers', () => {
+    expect(suggestFilenameFromMarkdown('## My Title ##')).toBe('My Title.md');
+  });
+
+  it('falls back to the first non-empty line with inline markdown stripped', () => {
+    expect(suggestFilenameFromMarkdown('\n\n**Bold _start_** with `code`\nmore')).toBe(
+      'Bold start with code.md',
+    );
+  });
+
+  it('unwraps links and images to their text', () => {
+    expect(suggestFilenameFromMarkdown('[Read the docs](https://example.com)')).toBe(
+      'Read the docs.md',
+    );
+    expect(suggestFilenameFromMarkdown('![Alt text](img.png)')).toBe('Alt text.md');
+  });
+
+  it('strips list markers', () => {
+    expect(suggestFilenameFromMarkdown('- [x] Ship the feature')).toBe('Ship the feature.md');
+    expect(suggestFilenameFromMarkdown('1. First item')).toBe('First item.md');
+  });
+
+  it('replaces filesystem-invalid characters with spaces', () => {
+    expect(suggestFilenameFromMarkdown('# Notes: Q3/Q4 "Plan"')).toBe('Notes Q3 Q4 Plan.md');
+  });
+
+  it('truncates long titles to the max length', () => {
+    const name = suggestFilenameFromMarkdown(`# ${'word '.repeat(40)}`);
+    expect(name.endsWith('.md')).toBe(true);
+    expect(name.length).toBeLessThanOrEqual(63); // 60 + '.md'
+  });
+
+  it('falls back to a dated name for empty or unusable content', () => {
+    const dated = /^Pasted \d{4}-\d{2}-\d{2}\.md$/;
+    expect(suggestFilenameFromMarkdown('')).toMatch(dated);
+    expect(suggestFilenameFromMarkdown('   \n\t\n')).toMatch(dated);
+    expect(suggestFilenameFromMarkdown('***')).toMatch(dated);
   });
 });
 

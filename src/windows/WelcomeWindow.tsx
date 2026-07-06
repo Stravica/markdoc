@@ -6,6 +6,7 @@ import { clearRecentFiles, getRecentFiles, removeRecentFile } from '../utils/rec
 interface WelcomeWindowProps {
   onOpenFile: (path: string) => Promise<void> | void;
   onOpenUserGuide: () => void;
+  onNewFromClipboard: () => Promise<void> | void;
 }
 
 interface VersionInfo {
@@ -49,7 +50,11 @@ function formatOpenedAt(ts: number): string {
   return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export function WelcomeWindow({ onOpenFile, onOpenUserGuide }: WelcomeWindowProps) {
+export function WelcomeWindow({
+  onOpenFile,
+  onOpenUserGuide,
+  onNewFromClipboard,
+}: WelcomeWindowProps) {
   const [recents, setRecents] = useState<RecentFileEntry[]>(() => getRecentFiles());
   const [version, setVersion] = useState<VersionInfo | null>(null);
 
@@ -113,6 +118,15 @@ export function WelcomeWindow({ onOpenFile, onOpenUserGuide }: WelcomeWindowProp
     onOpenUserGuide();
   }, [onOpenUserGuide]);
 
+  const handleNewFromClipboard = useCallback(async () => {
+    try {
+      await onNewFromClipboard();
+      refreshRecents();
+    } catch (error) {
+      console.error('Welcome: failed to create file from clipboard:', error);
+    }
+  }, [onNewFromClipboard, refreshRecents]);
+
   // Respond to File > Open (Cmd+O) native menu event when the Welcome window
   // is the focused window. Reuses the same dialog-driven code path as the
   // in-window Open button.
@@ -159,6 +173,16 @@ export function WelcomeWindow({ onOpenFile, onOpenUserGuide }: WelcomeWindowProp
           data-testid="welcome-open-button"
         >
           Open File...
+        </button>
+        <button
+          type="button"
+          className="welcome-help-button"
+          onClick={() => {
+            void handleNewFromClipboard();
+          }}
+          data-testid="welcome-new-from-clipboard"
+        >
+          New from Clipboard
         </button>
         <button
           type="button"

@@ -164,6 +164,34 @@ fn read_file_as_text(path: String) -> Result<String, String> {
     fs::read_to_string(&path).map_err(|e| format!("Failed to read file: {}", e))
 }
 
+/// Read the OS clipboard as plain text. Returns an empty string when the
+/// clipboard is empty or holds non-text content (e.g. an image) — the
+/// frontend treats "" as "nothing to paste" rather than an error.
+#[tauri::command]
+fn read_clipboard_text(app: AppHandle) -> String {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    app.clipboard().read_text().unwrap_or_default()
+}
+
+/// Write UTF-8 text to a file. Rust-side counterpart of `read_file_as_text`:
+/// the fs plugin's scope globs don't cover every location a user may pick in
+/// the native save dialog, and every path reaching this command has been
+/// user-authorised through that dialog.
+#[tauri::command]
+fn write_text_file(path: String, contents: String) -> Result<(), String> {
+    fs::write(&path, contents).map_err(|e| format!("Failed to write file: {}", e))
+}
+
+/// Reveal a file in the OS file manager (Finder / Explorer / etc.),
+/// selecting it where the platform supports selection.
+#[tauri::command]
+fn reveal_in_dir(app: AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .reveal_item_in_dir(&path)
+        .map_err(|e| format!("Failed to reveal file: {}", e))
+}
+
 #[tauri::command]
 fn open_file_in_window(app: AppHandle, path: String) -> Result<String, String> {
     open_file_in_window_internal(&app, &path)
@@ -475,8 +503,28 @@ fn open_file_in_window_internal(app: &AppHandle, raw_path: &str) -> Result<Strin
 // Menu construction and dynamic submenus
 // =============================================================================
 
+/// Platform-appropriate label for the "reveal in file manager" action.
+fn reveal_menu_label() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        "Reveal in Finder"
+    }
+    #[cfg(target_os = "windows")]
+    {
+        "Show in File Explorer"
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        "Show in File Manager"
+    }
+}
+
 fn build_menu(app: &AppHandle) -> tauri::Result<()> {
     // ---- FILE menu ----
+    let file_new_clipboard = MenuItemBuilder::with_id("file_new_clipboard", "New from Clipboard...")
+        .accelerator("CmdOrCtrl+N")
+        .build(app)?;
+
     let file_open = MenuItemBuilder::with_id("file_open", "Open...")
         .accelerator("CmdOrCtrl+O")
         .build(app)?;
@@ -487,6 +535,8 @@ fn build_menu(app: &AppHandle) -> tauri::Result<()> {
     let recent_files_submenu = SubmenuBuilder::with_id(app, "recent_files", "Open Recent")
         .item(&recent_placeholder)
         .build()?;
+
+    let file_reveal = MenuItemBuilder::with_id("file_reveal", reveal_menu_label()).build(app)?;
 
     let file_close = MenuItemBuilder::with_id("file_close", "Close Window")
         .accelerator("CmdOrCtrl+W")
@@ -504,8 +554,11 @@ fn build_menu(app: &AppHandle) -> tauri::Result<()> {
         .build()?;
 
     let file_submenu = SubmenuBuilder::new(app, "File")
+        .item(&file_new_clipboard)
         .item(&file_open)
         .item(&recent_files_submenu)
+        .separator()
+        .item(&file_reveal)
         .item(&file_close)
         .separator()
         .item(&export_submenu)
@@ -883,6 +936,14 @@ fn handle_menu_event(app: &AppHandle, menu_id: &str) {
         "file_open" => {
             let _ = app.emit("menu://file/open", ());
         }
+        "file_new_clipboard" => {
+            // Focused-window only: every window's router listens for this, and
+            // a broadcast would pop one save dialog per open window.
+            emit_to_focused(app, "menu://file/new-from-clipboard", ());
+        }
+        "file_reveal" => {
+            emit_to_focused(app, "menu://file/reveal", ());
+        }
         "file_close" => {
             emit_to_focused(app, "menu://file/close-window", ());
         }
@@ -1007,6 +1068,7 @@ pub fn run() {
             let _ = app.emit("file://open-request", ());
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_os::init())
@@ -1015,6 +1077,9 @@ pub fn run() {
             get_pending_opened_files,
             get_file_modified_time,
             read_file_as_text,
+            read_clipboard_text,
+            write_text_file,
+            reveal_in_dir,
             open_file_in_window,
             list_open_file_windows,
             close_file_window,

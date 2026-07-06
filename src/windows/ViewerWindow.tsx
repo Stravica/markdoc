@@ -42,6 +42,9 @@ function basename(path: string): string {
   return path.split(/[\\/]/).pop() || path;
 }
 
+/** Platform-appropriate label for the "reveal in file manager" affordance. */
+const REVEAL_LABEL = /Mac/i.test(navigator.userAgent) ? 'Reveal in Finder' : 'Show in Folder';
+
 export function ViewerWindow({
   initialPath,
   initialContent,
@@ -55,6 +58,19 @@ export function ViewerWindow({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exportInProgress, setExportInProgress] = useState(false);
   const [exportProgress, setExportProgress] = useState({ stage: '', percent: 0 });
+
+  // Bundled documents (the user guide) have inline content and no real path
+  // on disk, so there is nothing to reveal in the file manager.
+  const isVirtualDocument = initialContent !== undefined;
+
+  const handleReveal = useCallback(async () => {
+    if (isVirtualDocument) return;
+    try {
+      await invoke('reveal_in_dir', { path: initialPath });
+    } catch (error) {
+      console.error('Failed to reveal file:', error);
+    }
+  }, [initialPath, isVirtualDocument]);
 
   // Apply autosize via window resize hook.
   useWindowResize({
@@ -286,6 +302,9 @@ export function ViewerWindow({
         listen('menu://file/export-pdf', () => {
           void handleExportPdf();
         }),
+        listen('menu://file/reveal', () => {
+          void handleReveal();
+        }),
         listen('menu://file/open', () => {
           void (async () => {
             try {
@@ -316,7 +335,15 @@ export function ViewerWindow({
       disposed = true;
       unlisteners.forEach((fn) => fn());
     };
-  }, [handleExportHtml, handleExportPdf, prefs.autosize, prefs.sidebarOpen, prefs.zoom, setPref]);
+  }, [
+    handleExportHtml,
+    handleExportPdf,
+    handleReveal,
+    prefs.autosize,
+    prefs.sidebarOpen,
+    prefs.zoom,
+    setPref,
+  ]);
 
   // Simple Cmd/Ctrl+\ sidebar toggle shortcut.
   useEffect(() => {
@@ -376,6 +403,32 @@ export function ViewerWindow({
               </select>
             </Tooltip>
           </div>
+          {!isVirtualDocument && (
+            <div className="toolbar-group">
+              <Tooltip content={REVEAL_LABEL}>
+                <button
+                  type="button"
+                  className="toolbar-button"
+                  onClick={() => {
+                    void handleReveal();
+                  }}
+                  aria-label={REVEAL_LABEL}
+                  data-testid="viewer-reveal-button"
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                  </svg>
+                </button>
+              </Tooltip>
+            </div>
+          )}
         </div>
         <div className="toolbar-right">
           <div className="toolbar-group zoom-controls">

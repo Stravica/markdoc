@@ -150,6 +150,8 @@ class MockBackend {
   state: BackendState = createInitialState();
   exportInFlight: ReturnType<typeof setTimeout> | null = null;
   exportCancelled = false;
+  /** Seedable clipboard content for `read_clipboard_text`. */
+  clipboardText = '';
   /**
    * History of invoke calls (command + args). Intended for e2e / Playwright
    * assertions that need to verify a backend call took place with the right
@@ -160,6 +162,7 @@ class MockBackend {
   reset(): void {
     this.state = createInitialState();
     this.calls = [];
+    this.clipboardText = '';
   }
 
   /**
@@ -240,6 +243,20 @@ class MockBackend {
         eventBus.emit('export://cancelled', undefined);
         return undefined as T;
       }
+      case 'read_clipboard_text': {
+        return this.clipboardText as unknown as T;
+      }
+      case 'write_text_file': {
+        const path = args.path as string;
+        const contents = args.contents as string;
+        mockFiles.set(path, contents);
+        return undefined as T;
+      }
+      case 'reveal_in_dir': {
+        // No file manager in web mode — the call is recorded in `this.calls`
+        // so tests can assert it was issued with the right path.
+        return undefined as T;
+      }
       case 'is_menu_ready': {
         return true as unknown as T;
       }
@@ -315,6 +332,10 @@ export const webBridge: PlatformBridge = {
     return path;
   },
   askDialog: async () => true,
+  messageDialog: async (message: string, options?: Record<string, unknown>) => {
+    // Recorded alongside invoke history so tests can assert the notice fired.
+    backend.calls.push({ cmd: 'message_dialog', args: { message, ...options } });
+  },
   readTextFile: async (path: string) => {
     if (!mockFiles.has(path)) {
       mockFiles.set(path, '');
