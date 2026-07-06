@@ -2771,6 +2771,18 @@ body {
   margin: 0 0 6px 0;
 }
 
+.welcome-subtitle-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: #b5b5b5;
+}
+
+.welcome-subtitle-link:hover {
+  color: #0066cc;
+  text-decoration-color: currentColor;
+}
+
 .welcome-version {
   font-size: 12px;
   color: #999;
@@ -2781,6 +2793,12 @@ body {
 @media (prefers-color-scheme: dark) {
   .welcome-subtitle {
     color: #a0a0a0;
+  }
+  .welcome-subtitle-link {
+    text-decoration-color: #555;
+  }
+  .welcome-subtitle-link:hover {
+    color: #4da3ff;
   }
   .welcome-version {
     color: #666;

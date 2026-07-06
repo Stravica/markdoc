@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { invoke, listen, open, type UnlistenFn } from '../platform';
+import { invoke, listen, open, openUrl, type UnlistenFn } from '../platform';
 import type { RecentFileEntry } from '../types';
 import { clearRecentFiles, getRecentFiles, removeRecentFile } from '../utils/recentFiles';
 
@@ -155,7 +155,22 @@ export function WelcomeWindow({
     <div className="welcome-root" data-testid="welcome-root">
       <header className="welcome-header">
         <h1 className="welcome-title">MarkDoc</h1>
-        <p className="welcome-subtitle">A simple markdown viewer by Stravica</p>
+        <p className="welcome-subtitle">
+          A simple markdown viewer by{' '}
+          <a
+            href="https://stravica.ai"
+            className="welcome-subtitle-link"
+            data-testid="welcome-stravica-link"
+            onClick={(e) => {
+              // Route through the opener plugin so the URL opens in the
+              // system browser instead of navigating the webview.
+              e.preventDefault();
+              void openUrl('https://stravica.ai');
+            }}
+          >
+            Stravica
+          </a>
+        </p>
         {version && (
           <p className="welcome-version" data-testid="welcome-version">
             {version.full_version}
